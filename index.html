@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google Review QR | DNA Web</title>
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/app.js" defer></script>
+</head>
+<body>
+<main>
+<header><span class="brand">DNA WEB</span><h1>Google Review QR</h1>
+<p>One scan. Directly to your Google review page.</p></header>
+<section class="workspace">
+<form id="generator" class="panel">
+<h2>Create your QR code</h2>
+<label for="business">Business name (optional)</label>
+<input id="business" maxlength="100" placeholder="Your business">
+<label for="url">Google review link</label>
+<input id="url" type="url" maxlength="512" required placeholder="https://g.page/r/…/review" autocomplete="off" spellcheck="false">
+<p class="small">Copy your link from Google Business Profile → Read reviews → Get more reviews.</p>
+<button type="submit" id="generate">Generate QR code</button>
+<p id="status" role="status" aria-live="polite"></p>
+</form>
+<section class="panel output" aria-label="QR code preview">
+<div id="placeholder">Your QR code will appear here.</div>
+<div id="result" hidden>
+<div class="sign">
+<span class="brand">YOUR FEEDBACK MATTERS</span>
+<h2 id="sign-name">Share your experience</h2>
+<img id="qr" alt="Scan to open the Google review form" width="300" height="300">
+<p>Scan with your phone camera to leave an honest Google review.</p>
+<p class="small">Already posted? Open Google Maps → your profile → Reviews → Edit review to add comments or photos.</p>
+</div>
+<div class="actions">
+<a id="png" class="button" download="google-review-qr.png">Download PNG</a>
+<button id="svg" type="button" class="secondary">Download SVG</button>
+<button id="print" type="button" class="secondary">Print sign</button>
+<a id="test-link" target="_blank" rel="noopener noreferrer">Open Google review form</a>
+</div>
+</div>
+</section>
+</section>
+<section class="panel guidance">
+<h2>Customers can add comments later</h2>
+<p>In Google Maps, open your profile or Contributions, locate your review, tap its three-dot menu, and choose Edit review. Add your comment, then tap Post. Google controls the rating and submission.</p>
+<a href="https://support.google.com/maps/answer/6230175" target="_blank" rel="noopener noreferrer">Google's official editing instructions</a>
+</section>
+<footer>Open source · MIT · No tracking · Not affiliated with Google</footer>
+</main>
+</body>
+</html>
