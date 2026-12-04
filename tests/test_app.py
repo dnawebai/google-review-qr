@@ -2,7 +2,10 @@ import io
 import json
 import unittest
 from wsgiref.util import setup_testing_defaults
-from app import application, validate_review_url, make_qr
+from app import application, validate_review_url, make_qr, classify_business, lookup_business, make_batch, LookupUnavailable, LookupDenied
+from unittest.mock import patch
+import zipfile
+import os
 
 LINK = "https://g.page/r/Example_123/review"
 
@@ -66,8 +69,46 @@ class ReviewQRTests(unittest.TestCase):
             self.assertEqual(call("/api/qr", "POST", payload)["status"], "400 Bad Request")
         self.assertEqual(call("/api/qr", "POST", {"url": LINK}, "text/plain")["status"],
                          "415 Unsupported Media Type")
-        self.assertEqual(call("/api/qr", "POST", {"url": "a" * 5000})["status"],
+        self.assertEqual(call("/api/qr", "POST", {"url": "a" * 33000})["status"],
                          "413 Payload Too Large")
+
+    def test_business_classification(self):
+        self.assertEqual(classify_business("Example Bakery, Oakville")["query"], "Example Bakery, Oakville")
+        self.assertEqual(classify_business("https://www.example.com/menu, Oakville")["website"], "example.com")
+        self.assertEqual(classify_business("https://www.google.com/maps/place/Example+Bakery/")["query"], "Example Bakery")
+        self.assertEqual(classify_business("https://www.google.com/maps/search/?api=1&query=Example&query_place_id=ChIJ_example")["review_url"], "https://search.google.com/local/writereview?placeid=ChIJ_example")
+        self.assertEqual(classify_business(LINK)["review_url"], LINK)
+        with self.assertRaises(ValueError):
+            classify_business("https://maps.app.goo.gl/example")
+
+    def test_lookup_without_credentials(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(lookup_business(LINK)[0]["review_url"], LINK)
+            with self.assertRaises(LookupUnavailable):
+                lookup_business("Example Bakery")
+
+    def test_lookup_confirmed_candidates_and_access(self):
+        sample = [{"id":"ChIJ_example","displayName":{"text":"Example Bakery"},"formattedAddress":"Oakville",
+                   "websiteUri":"https://www.example.com","googleMapsLinks":{"writeAReviewUri":"https://www.google.com/maps/place//data=!4m3!3m2!1s0x123:0x456!12e1"}}]
+        with patch.dict(os.environ, {"GOOGLE_PLACES_API_KEY":"test","DNAWEB_LOOKUP_TOKEN":"secret"}, clear=True):
+            with self.assertRaises(LookupDenied):
+                lookup_business("example.com","wrong")
+            with patch("app.google_lookup", return_value=sample) as mock:
+                result=lookup_business("example.com","secret")
+                self.assertEqual(result[0]["name"],"Example Bakery")
+                self.assertTrue(result[0]["website_match"])
+                self.assertEqual(result[0]["review_url"],sample[0]["googleMapsLinks"]["writeAReviewUri"])
+                mock.assert_called_once_with("example.com","test")
+
+    def test_batch_export_and_validation(self):
+        other="https://search.google.com/local/writereview?placeid=ChIJ_example"
+        items=[{"name":"../Example","url":LINK},{"name":"Second","url":other},{"name":"Duplicate","url":LINK}]
+        with zipfile.ZipFile(io.BytesIO(make_batch(items))) as archive:
+            self.assertEqual(len(archive.namelist()),4)
+            self.assertTrue(all("/" not in name for name in archive.namelist()))
+            self.assertTrue(archive.read("01-Example.png").startswith(b"\x89PNG"))
+        self.assertEqual(call("/api/batch","POST",{"items":items})["status"],"200 OK")
+        self.assertEqual(call("/api/batch","POST",{"items":[]})["status"],"400 Bad Request")
 
     def test_scan_exact_google_destination(self):
         try:

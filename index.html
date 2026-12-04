@@ -6,11 +6,29 @@
 <title>Google Review QR | DNA Web</title>
 <link rel="stylesheet" href="/assets/style.css">
 <script src="/assets/app.js" defer></script>
+<script src="/assets/bulk.js" defer></script>
 </head>
 <body>
 <main>
 <header><span class="brand">DNA WEB</span><h1>Google Review QR</h1>
 <p>One scan. Directly to your Google review page.</p></header>
+<section class="panel bulk">
+<h2>Find businesses and create multiple QR codes</h2>
+<form id="bulk-form">
+<label for="business-list">Business names, websites or Google Maps links (one per line, up to 20)</label>
+<textarea id="business-list" rows="5" maxlength="10240" required placeholder="Business name, city&#10;https://example.com, city&#10;https://www.google.com/maps/place/Business+Name/"></textarea>
+<label for="lookup-token">Lookup access code (if configured)</label>
+<input id="lookup-token" type="password" autocomplete="off" maxlength="256">
+<p class="small">Direct review links and Maps links with a Place ID need no lookup account. Name or website discovery requires configured Google Places API access. Confirm each correct location before downloading.</p>
+<button type="submit" id="find-businesses">Find businesses</button>
+</form>
+<p id="bulk-status" role="status" aria-live="polite"></p>
+<div id="matches"></div>
+<h3>Confirmed locations (<span id="selected-count">0</span>)</h3>
+<div id="selected-locations"></div>
+<button id="download-all" type="button" disabled>Download all QR codes (PNG + SVG ZIP)</button>
+<p class="small">Location results provided by Google Maps. Verify each direct review link before printing. Customers choose their rating and can add comments after posting.</p>
+</section>
 <section class="workspace">
 <form id="generator" class="panel">
 <h2>Create your QR code</h2>

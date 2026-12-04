@@ -1,6 +1,6 @@
 # DNA Web | Google Review QR
 
-Create printable QR codes that open a business's actual Google review form. The QR contains the Google URL itself, not a DNA Web redirect. No accounts, API keys, tracking, or customer data collection.
+Create printable QR codes that open a business's actual Google review form. The QR contains the Google URL itself, not a DNA Web redirect. Direct QR generation requires no API key, accounts or customer data collection. Optional business discovery uses the Google Places API.
 
 ## Run locally
 
@@ -55,4 +55,14 @@ MIT license. Independent tool; not affiliated with Google.
 
 ## Vercel deployment
 
-The repository includes a Vercel configuration and a Python function adapter. Import this repository as a standalone project (framework: Other), with the repository's build settings. The public output contains only the HTML and assets; the QR endpoint is `/api/qr`. Use an appropriate commercial hosting plan if deploying for business use. No Google API key or database is required. Verify the deployed endpoint before assigning a custom domain.
+The repository includes a Vercel configuration and a Python function adapter. Import this repository as a standalone project (framework: Other), with the repository's build settings. The public output contains only the HTML and assets; the QR endpoint is `/api/qr`. Use an appropriate commercial hosting plan if deploying for business use. No database is required. Direct link generation requires no Google API key; optional discovery requires the credentials described below. Verify the deployed endpoint before assigning a custom domain.
+
+## Bulk business discovery and export
+
+Enter up to 20 businesses, one per line: a business name and city, business website (optionally followed by a city), expanded Google Maps place URL, direct review URL, or a Google Maps URL with a `query_place_id` or `place_id` parameter. Confirm the matching name and address before adding a location. Website domains are search hints, not proof of business identity. When Google reports a matching website domain, the interface highlights it. Shortened Google Maps links must be expanded in your browser or replaced with the name and city. No untrusted website is fetched by the backend.
+
+The bulk ZIP contains a PNG and SVG per distinct confirmed review URL. No intermediate landing page, rating preselection, or automatic review posting is used.
+
+To enable search by name/domain/Maps name, enable Places API (New) in your Google Cloud project, restrict the key to that API and set the server environment variable `GOOGLE_PLACES_API_KEY`. Google can bill searches according to the requested field mask. Configure quotas and billing limits before enabling this feature. For hosted deployments, also set a strong `DNAWEB_LOOKUP_TOKEN` and provide it only to authorized staff; without this token, public hosted discovery is disabled. Keep both secrets out of the repository. The browser clears the token input after lookup. Google Maps results are presented for immediate confirmation, not stored in a database.
+
+Direct review URLs and Maps URLs with explicit Place IDs work without the API key. Customer comments are added through Google Maps' Edit review feature.
