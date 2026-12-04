@@ -71,14 +71,21 @@ class ReviewQRTests(unittest.TestCase):
 
     def test_scan_exact_google_destination(self):
         try:
+            import cairosvg
             import cv2
             import numpy as np
         except ImportError:
-            self.skipTest("Optional OpenCV QR decoding")
-        for link in (LINK, "https://search.google.com/local/writereview?placeid=ChIJ_example"):
-            image = cv2.imdecode(np.frombuffer(make_qr(link), dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
-            decoded, _, _ = cv2.QRCodeDetector().detectAndDecode(image)
-            self.assertEqual(decoded, link)
+            self.skipTest("Install requirements-dev.txt for independent QR decoding")
+        for link in (LINK, "https://g.page/business/review",
+                     "https://search.google.com/local/writereview?placeid=ChIJ_example"):
+            for fmt in ("png", "svg"):
+                with self.subTest(link=link, format=fmt):
+                    data = make_qr(link, fmt)
+                    if fmt == "svg":
+                        data = cairosvg.svg2png(bytestring=data, output_width=600, output_height=600)
+                    image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
+                    decoded, _, _ = cv2.QRCodeDetector().detectAndDecode(image)
+                    self.assertEqual(decoded, link)
 
 
 if __name__ == "__main__":

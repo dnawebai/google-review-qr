@@ -6,7 +6,7 @@ from pathlib import Path
 from wsgiref.simple_server import make_server
 
 import qrcode
-from qrcode.image.svg import SvgPathImage
+from qrcode.image.svg import SvgPathFillImage
 
 ROOT = Path(__file__).resolve().parent
 MAX_BODY = 4096
@@ -39,7 +39,7 @@ def make_qr(url, fmt="png"):
     qr.add_data(url)
     qr.make(fit=True)
     if fmt == "svg":
-        img = qr.make_image(image_factory=SvgPathImage)
+        img = qr.make_image(image_factory=SvgPathFillImage)
     else:
         img = qr.make_image(fill_color="black", back_color="white")
     output = io.BytesIO()

@@ -40,10 +40,11 @@ Only direct Google review links are accepted. Ordinary Maps profile links are no
 
 ## Tests
 ```sh
+python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 ```
 
-OpenCV (optional) enables an additional QR decoding test. No live reviews are posted during testing.
+The development dependencies enable independent OpenCV decoding of PNG and rendered SVG for all three supported URL formats. CairoSVG may require libcairo2 on Linux. No live reviews are posted during testing.
 
 ## Google documentation
 - [Create a Google link or QR code to request reviews](https://support.google.com/business/answer/16816815)
@@ -51,3 +52,7 @@ OpenCV (optional) enables an additional QR decoding test. No live reviews are po
 - [Google Maps contribution policy](https://support.google.com/contributionpolicy/answer/7400114)
 
 MIT license. Independent tool; not affiliated with Google.
+
+## Vercel deployment
+
+The repository includes a Vercel configuration and a Python function adapter. Import this repository as a standalone project (framework: Other), with the repository's build settings. The public output contains only the HTML and assets; the QR endpoint is `/api/qr`. Use an appropriate commercial hosting plan if deploying for business use. No Google API key or database is required. Verify the deployed endpoint before assigning a custom domain.
