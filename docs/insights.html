@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>DNA Web | Review Insights</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./insights.css">
+<script defer src="./insights.js"></script>
+</head>
+<body><main>
+<header><span class="brand">DNA WEB / REPUTATION INTELLIGENCE</span><h1>Review Insights</h1><p>Understand customer experience and prepare thoughtful business replies.</p><p><a href="./">← Review QR Studio</a></p></header>
+<section class="panel">
+<h2>Import authentic reviews</h2>
+<label for="business">Business name</label><input id="business" value="Aveiro Bakery" maxlength="100">
+<label for="upload">Review file — CSV or JSON (maximum 2 MB)</label><input type="file" id="upload" accept=".csv,.json,text/csv,application/json">
+<label for="data">Or paste review data</label><textarea id="data" rows="6" maxlength="2097152" placeholder='rating,comment&#10;5,"Excellent bread and service"&#10;2,"Long wait"'></textarea>
+<p class="small">CSV headers: rating, comment. JSON: [{"rating":5,"comment":"…"}]. Rating is required; comment is optional. Use genuine reviews from an authorized export. No customer names are required.</p>
+<div class="actions left"><button id="analyze" type="button">Analyze reviews</button><button id="reset" type="button" class="secondary">Clear all data</button></div>
+<p class="small">Import and analysis happen only in this browser tab. No review text is sent to a server. Closing the tab discards the working data.</p><p id="status" role="status" aria-live="polite">No reviews imported.</p>
+</section>
+<div id="dashboard" hidden>
+<section class="panel"><h2 id="summary-title">Review performance</h2><p class="small">Imported sample only — not a live Google rating.</p>
+<div class="metrics"><div><span class="small">Average rating</span><strong id="average">—</strong><span>/ 5</span></div><div><span class="small">Reviews</span><strong id="total">—</strong></div><div><span class="small">4–5 stars</span><strong id="positive">—</strong></div><div><span class="small">1–2 stars</span><strong id="negative">—</strong></div></div>
+<h3>Rating distribution</h3><div id="distribution"></div><button type="button" class="secondary" id="export">Export aggregate report (JSON)</button>
+</section>
+<section class="panel"><h2>Customer experience priorities</h2><p class="small">Keyword-based suggestions from reviews rated 1–3 stars; not a verified diagnosis or an AI sentiment score.</p><div id="themes"></div><h3>Local SEO actions</h3><ul><li>Keep the business name, address, phone, hours and categories accurate.</li><li>Invite honest feedback from all customers equally.</li><li>Respond to genuine reviews and address recurring service concerns.</li><li>Track verified trends over time using comparable review samples.</li></ul></section>
+<section class="panel"><h2>Business response drafts</h2><p class="small">Editable templates for business-owner replies only. Nothing is posted automatically. Review for accuracy and personalize before use.</p><label for="filter">Filter by rating</label><select id="filter"><option value="all">All ratings</option><option value="low">1–2 stars</option><option value="mid">3 stars</option><option value="high">4–5 stars</option></select><div id="reviews"></div><div class="actions left"><button type="button" id="prev" class="secondary">Previous</button><span id="page" aria-live="polite"></span><button type="button" id="next" class="secondary">Next</button></div></section>
+</div>
+<footer>MIT licensed · Independent review analysis · <a href="https://github.com/dnawebai/google-review-qr">Source code</a></footer>
+</main></body></html>

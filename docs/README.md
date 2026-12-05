@@ -5,3 +5,9 @@ This edition runs entirely in a browser. Direct review URLs and explicit Place I
 The customer always chooses and submits their own rating directly on Google. Review comments can be edited later.
 
 Vendored browser libraries: qrcode-generator 1.4.4 (MIT), JSZip 3.10.1 (MIT), with original licenses and headers under vendor/.
+
+## Review Insights
+
+Open `insights.html` to analyze authentic reviews imported as JSON or CSV. Calculations and keyword-based theme detection run in the browser, without sending imported text to DNA Web. The page provides editable, rule-based business-response drafts and aggregate export. No review is posted, modified, or deleted. This tool does not fetch live Google reviews, represent Google affiliation, or guarantee SEO gains. Automatic synchronization requires authorized Business Profile access.
+
+Run `node --test docs/insights.test.cjs` from the repository root to test the analysis engine.
