@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Aveiro Bakery — Personal review draft | DNA Web</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#202124;background:#f7f8fa}*{box-sizing:border-box}body{margin:0;padding:24px 16px}main{max-width:420px;margin:5vh auto;padding:24px;background:#fff;border:1px solid #dadce0;border-radius:20px;text-align:center}h1{font-size:24px;margin:10px 0}h2{font-size:18px;margin:20px 0 8px}.note{font-size:14px;color:#5f6368}.stars{border:0;margin:0;padding:0}.stars legend{font-weight:600;margin:0 auto 8px}.choices{display:flex;justify-content:center;gap:8px}.star{position:relative;cursor:pointer}.star input{position:absolute;opacity:0;width:100%;height:100%;left:0;top:0;margin:0;cursor:pointer}.star span{font-size:44px;line-height:1.25;color:#c8cdd2}.star.filled span{color:#e4a400}.star input:focus-visible+span{outline:3px solid #1967d2;border-radius:4px}textarea{display:block;width:100%;font:inherit;border:1px solid #bdc1c6;border-radius:10px;padding:12px;margin:16px 0;resize:vertical;min-height:88px}label.comment{display:block;text-align:left;margin-top:18px;font-weight:600}.primary{display:block;background:#1967d2;border-radius:10px;padding:14px;color:#fff;font-weight:600;text-decoration:none}.primary:focus-visible{outline:3px solid #202124;outline-offset:4px}footer{font-size:12px;color:#5f6368;margin-top:16px}#chosen{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+<p class="note">PERSONAL DRAFT · DNA WEB DEMO</p>
+<h1>Aveiro Bakery</h1>
+<p class="note">This is a public demonstration for practicing your own review. Your draft stays in this browser tab; it is not a Google review form and does not submit or store reviews.</p>
+<fieldset class="stars">
+<legend>Rate your experience</legend>
+<div class="choices">
+<label class="star filled"><input type="radio" name="rating" value="1" aria-label="1 star"><span aria-hidden="true">★</span></label>
+<label class="star filled"><input type="radio" name="rating" value="2" aria-label="2 stars"><span aria-hidden="true">★</span></label>
+<label class="star filled"><input type="radio" name="rating" value="3" aria-label="3 stars"><span aria-hidden="true">★</span></label>
+<label class="star filled"><input type="radio" name="rating" value="4" aria-label="4 stars"><span aria-hidden="true">★</span></label>
+<label class="star filled"><input type="radio" name="rating" value="5" aria-label="5 stars" checked><span aria-hidden="true">★</span></label>
+</div>
+</fieldset>
+<p id="chosen" aria-live="polite">5 / 5 selected in this draft</p>
+<label class="comment" for="comment">Optional personal draft comment</label>
+<textarea id="comment" maxlength="5000" placeholder="Write about your own experience"></textarea>
+<p class="note">Your draft rating and comment do not transfer to Google. Copy your comment manually if you wish. On Google, choose your actual rating and press Post yourself.</p>
+<a class="primary" href="https://search.google.com/local/writereview?placeid=ChIJ4WNZeE5dK4gRlYtszhMUFUY" target="_blank" rel="noopener noreferrer">Open Google review form</a>
+<footer>Demonstration only — not for customer review solicitation. No review submission, draft storage or automated posting.</footer>
+</main>
+<script>
+"use strict";
+const choices=[...document.querySelectorAll('input[name="rating"]')];
+function render(){const selected=choices.find(input=>input.checked);const rating=Number(selected.value);for(const input of choices){input.parentElement.classList.toggle("filled",Number(input.value)<=rating);}document.getElementById("chosen").textContent=rating+" / 5 selected in this draft";}
+choices.forEach(input=>input.addEventListener("change",render));render();
+</script>
+</body>
+</html>
