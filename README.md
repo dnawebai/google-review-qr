@@ -66,3 +66,7 @@ The bulk ZIP contains a PNG and SVG per distinct confirmed review URL. No interm
 To enable search by name/domain/Maps name, enable Places API (New) in your Google Cloud project, restrict the key to that API and set the server environment variable `GOOGLE_PLACES_API_KEY`. Google can bill searches according to the requested field mask. Configure quotas and billing limits before enabling this feature. For hosted deployments, also set a strong `DNAWEB_LOOKUP_TOKEN` and provide it only to authorized staff; without this token, public hosted discovery is disabled. Keep both secrets out of the repository. The browser clears the token input after lookup. Google Maps results are presented for immediate confirmation, not stored in a database.
 
 Direct review URLs and Maps URLs with explicit Place IDs work without the API key. Customer comments are added through Google Maps' Edit review feature.
+
+## Authorized review monitoring
+
+The optional [Google Business Profile exporter and Hermes skill](integrations/hermes/README.md) provide a read-only review snapshot for the Review Insights dashboard and a draft-only owner-response workflow. Live use requires authorization from the business owner or manager and a private runtime. No Google review or reply is submitted by this integration.
