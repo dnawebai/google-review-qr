@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-DyoUyEjd8uz3Tw8kKQ+dbvbStVmAIJ1n295Sbn+FfnQ='; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>JR Toy Company — Customer feedback</title>
+<style>
+:root{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#202124;background:#f7f8fa}
+*{box-sizing:border-box}body{margin:0;padding:24px 16px}
+main{max-width:440px;margin:4vh auto;padding:28px 24px;background:#fff;border:1px solid #dadce0;border-radius:24px;text-align:center}
+h1{margin:4px 0 14px;font-size:inherit}.logo{display:block;width:min(260px,90%);max-height:150px;height:auto;margin:auto;object-fit:contain}
+.wm{display:flex;flex-direction:column;align-items:center;line-height:1}.wm1{font:italic 700 clamp(40px,13vw,64px)/1.05 "Snell Roundhand","Segoe Script","Brush Script MT","Dancing Script",cursive}.wm2{font:600 clamp(34px,11vw,54px)/1.1 system-ui,sans-serif}
+.lead{font-size:18px;margin:0 0 18px}.lead strong{font-weight:700}
+fieldset{border:0;margin:0;padding:0}legend{font-weight:700;font-size:19px;margin:0 auto 6px}
+.choices{display:flex;justify-content:center;gap:6px}.star{position:relative;cursor:pointer}
+.star input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.star span{font-size:52px;line-height:1.2;color:#d5d9de;transition:color .15s}
+.star.on span{color:#E8B10A}.star input:focus-visible+span{outline:3px solid #1967d2;border-radius:6px}
+#chosen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+label.c{display:block;text-align:left;font-weight:700;font-size:18px;margin:22px 0 8px}
+textarea{display:block;width:100%;min-height:96px;font:inherit;border:1px solid #bdc1c6;border-radius:12px;padding:12px;resize:vertical}
+textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
+.primary{display:block;margin-top:18px;background:#1967d2;border-radius:12px;padding:15px;color:#fff;font-weight:700;font-size:18px;text-decoration:none}
+.primary:focus-visible{outline:3px solid #202124;outline-offset:4px}
+.tip{font-size:13px;color:#5f6368;margin:12px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1><span class="wm" style="color:#E8B10A"><span class="wm1">JR Toy</span><span class="wm2">Company</span></span></h1>
+<p class="lead"><strong>Your feedback helps JR Toy Company <em>grow</em>.</strong><br>Every voice makes a difference!</p>
+<fieldset><legend>Rate your experience</legend><div class="choices"><label class="star"><input type="radio" name="rating" value="1" aria-label="1 star"><span aria-hidden="true">★</span></label><label class="star"><input type="radio" name="rating" value="2" aria-label="2 stars"><span aria-hidden="true">★</span></label><label class="star"><input type="radio" name="rating" value="3" aria-label="3 stars"><span aria-hidden="true">★</span></label><label class="star"><input type="radio" name="rating" value="4" aria-label="4 stars"><span aria-hidden="true">★</span></label><label class="star"><input type="radio" name="rating" value="5" aria-label="5 stars" checked><span aria-hidden="true">★</span></label></div></fieldset>
+<p id="chosen" aria-live="polite">5 / 5 selected</p>
+<label class="c" for="comment">Optional comment</label>
+<textarea id="comment" maxlength="4000" placeholder="Write about your own experience"></textarea>
+<a id="go" class="primary" href="https://search.google.com/local/writereview?placeid=ChIJa5S6_YVdK4gRGkjJoeg3c04" rel="noopener noreferrer">Post on Google</a>
+<p class="tip" id="tip">On Google, tap your stars and paste your comment to post.</p>
+</main>
+<script>"use strict";(()=>{const r=[...document.querySelectorAll('input[name="rating"]')],c=document.getElementById("chosen"),t=document.getElementById("comment"),g=document.getElementById("go"),n=document.getElementById("tip");function paint(){const s=r.find(i=>i.checked)||r[4],v=Number(s.value);r.forEach(i=>i.parentElement.classList.toggle("on",Number(i.value)<=v));c.textContent=v+" / 5 selected";}r.forEach(i=>i.addEventListener("change",paint));paint();g.addEventListener("click",e=>{const x=t.value.trim();if(!x||!navigator.clipboard)return;e.preventDefault();const go=()=>{location.href=g.href;};navigator.clipboard.writeText(x).then(()=>{n.textContent="Comment copied. Paste it on Google.";setTimeout(go,800);},go);});})();</script>
+</body>
+</html>

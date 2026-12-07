@@ -131,6 +131,7 @@ const ClientReviews = (() => {
   function summary(d) {
     const b = d.benchmark || {};
     const r = d.rating, n = d.reviewCount;
+    if (num(d.rating) === null) return "No Google reviews yet. Collecting the first genuine reviews and fixing local SEO basics are the fastest ways to be found and chosen.";
     const parts = ["A stronger reputation and local SEO could attract more customers and increase sales."];
     if (num(r) !== null && num(b.median) !== null) {
       const vol = num(b.medianCount) !== null && n >= b.medianCount ? "Review volume is strong" : "Review volume trails nearby peers";
@@ -145,8 +146,11 @@ const ClientReviews = (() => {
     if (s.onpage != null && s.onpage < 4) out.push("fix on-page basics" + (d.seoIssues && d.seoIssues.length ? " (" + d.seoIssues.slice(0, 3).join(", ") + ")" : "") + " and build local product and category pages");
     if (s.speed != null && s.speed < 4) out.push("speed up the mobile site (compress images, defer heavy scripts)");
     if (s.service != null && s.service < 4) out.push("list online ordering, takeout and delivery options on Google and the website");
-    if (s.reputation != null && s.reputation < 4) out.push("reply to recent reviews and address recurring complaints");
-    out.push("request genuine feedback from every customer with the in-store QR program");
+    if (num(d.rating) === null || !d.reviewCount) out.push("start collecting the first genuine Google reviews with the in-store QR program");
+    else {
+      if (s.reputation != null && s.reputation < 4) out.push((d.reviewCount < 50 ? "grow review volume past 50 and " : "") + "reply to recent reviews and address recurring complaints");
+      out.push("request genuine feedback from every customer with the in-store QR program");
+    }
     const t = out.join("; ");
     return t.charAt(0).toUpperCase() + t.slice(1) + ".";
   }
@@ -230,7 +234,7 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
         const pct = (dist[i] || 0) / distTotal * 100;
         distRows += `<div>${5 - i} star</div><div class="bar"><i style="width:${pct.toFixed(1)}%;background:${colors[i]}"></i></div><div class="r">${Math.round(pct)}%</div><div class="r">${d.distributionApprox ? "~" : ""}${fmtInt(dist[i] || 0)}</div>`;
       }
-    } else distRows = '<div style="grid-column:1/-1" class="note">Star breakdown not available from Google. Add counts in the studio to show it.</div>';
+    } else distRows = d.distributionNote ? "" : '<div style="grid-column:1/-1" class="note">Star breakdown not available from Google. Add counts in the studio to show it.</div>';
     const peers = (d.competitors || []).filter(c => (c.count || 0) >= (o.minPeerReviews ?? 15))
       .sort((x, y) => y.rating - x.rating || (y.count || 0) - (x.count || 0)).slice(0, 5);
     const table = peers.map(c => `<tr><td>${esc(c.name)}</td><td class="n green">${fmtRating(c.rating)}</td><td class="n">${fmtInt(c.count)}</td></tr>`).join("")
@@ -240,11 +244,11 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
     const revRows = rev.rows.map(r => `<div>${fmtMoney(r.base)}</div><div class="green">${fmtMoney(r.low)}–${fmtMoney(r.high)}</div><div>${fmtMoney(r.base + r.low)}–${fmtMoney(r.base + r.high)}</div>`).join("");
     const sources = d.sources || [];
     const srcHtml = sources.map((s, i) => `<div>[${i + 1}] ${esc(s)}</div>`).join("");
-    const revenueBlock = rev.gap > 0 ? `
+    const revenueBlock = num(d.rating) === null ? `<p>No Google rating yet. The first 10–20 genuine reviews matter most: they make the listing eligible to show stars in search and give future customers a reason to choose it.</p>` : rev.gap > 0 ? `
 <div class="hero"><div><div class="kicker blue">Rating-related sales uplift [4]</div><div class="pct">+${fmtPct(rev.low)} to +${fmtPct(rev.high)}</div></div>
 <div><div class="kicker r">Illustrative ${fmtM(rev.base)} baseline</div><div class="usd">+${fmtK(rev.baseLow)} to +${fmtK(rev.baseHigh)} / year</div><div class="sub r" style="color:#0f1b2d">Projected annual sales: ${fmtM(rev.base + rev.baseLow)}–${fmtM(rev.base + rev.baseHigh)}</div></div></div>
 <div class="cols kicker" style="margin-top:8px"><div>Current annual sales</div><div>Potential increase</div><div>Projected sales</div></div>
-<div class="cols">${revRows}</div>` : `<p>The Google rating is already at or above ${rev.target.toFixed(1)}. The opportunity is protecting it: keep review volume steady and reply to every review.</p>`;
+<div class="cols">${revRows}</div>` : (d.reviewCount || 0) < 50 ? `<p>The ${fmtRating(d.rating)} rating already meets the ${rev.target.toFixed(1)} target, but it rests on only ${fmtInt(d.reviewCount)} reviews. Peers have a median of ${fmtInt(b.medianCount)}. The opportunity is volume: more genuine reviews make the rating credible to new customers and harder to move with a single bad review.</p>` : `<p>The Google rating is already at or above ${rev.target.toFixed(1)}. The opportunity is protecting it: keep review volume steady and reply to every review.</p>`;
     return `<div class="page">
 <header><div class="brandbox">${DNA_MARK}<div><div class="brandname">DNA WEB</div><div class="brandsub">Reputation intelligence</div></div></div>
 <div class="meta"><b>BUSINESS PERFORMANCE AUDIT</b>${esc(fmtDate(d.date))}${d.city ? " / " + esc(d.city.toUpperCase()) : ""}</div></header>
@@ -260,20 +264,40 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
 <div class="box"><h2><span>01</span>Customer reviews</h2><div class="sub">${esc(d.distributionSource || "Google review sample")} [2]</div>
 <div class="dist">${distRows}</div><div class="note"${edit}>${esc(d.distributionNote || "Google does not publish exact star counts. Shares above come from the sample named, not from every Google review.")}</div></div>
 <div class="box"><h2><span>02</span>${esc(d.city ? d.city.split(",")[0] + " competitors" : "Nearby competitors")}</h2><div class="sub">Google rating / total reviews [1]</div>
-<table>${table}</table><div class="note">${b.peers ? `${b.higher} of ${b.peers} nearby ${esc(d.categoryLabel || "similar")} businesses rate higher. Google Places sample within ${esc(d.radiusKm || 5)} km; not a live Google Maps rank.` : "No nearby peers found in Google Places."}</div></div>
+<table>${table}</table><div class="note">${d.peerNote ? esc(d.peerNote) : b.peers ? `${b.higher} of ${b.peers} nearby ${esc(d.categoryLabel || "similar")} businesses rate higher. Google Places sample within ${esc(d.radiusKm || 5)} km; not a live Google Maps rank.` : "No nearby peers found in Google Places."}</div></div>
 </div>
 <div class="box" style="margin-bottom:12px"><h2><span>03</span>Search engine optimization <small class="sub" style="margin-left:auto;font-weight:400">1 = poor / 5 = excellent</small></h2>
 <div class="seo"><div>${seoRows}</div><div class="vr"></div><div><div style="color:#2563eb;font-weight:700;margin-top:6px">Priority actions</div><p style="margin:4px 0"${edit}>${esc(d.actions)}</p>
 <p class="note">${esc(d.seoNote || "Backlinks and organic traffic not tested. Score is a preliminary public-facing assessment.")}</p></div></div></div>
 <div class="box rev"><h2><span>04</span>Revenue opportunity at ${rev.target.toFixed(1)} stars</h2>${revenueBlock}</div>
-<div class="ev"><h3>EVIDENCE &amp; LIMITATIONS</h3><p>Scenario only: ${rev.gap.toFixed(1)} stars × 5–9% per star (historical Yelp restaurant research). Not a Google-specific forecast. Actual ${esc(d.categoryLabel || "business")} revenue is unknown; all figures in ${esc(d.currency || "CAD")}.</p>
+<div class="ev"><h3>EVIDENCE &amp; LIMITATIONS</h3><p>${num(d.rating) === null ? "No revenue scenario: the business has no Google rating yet." : "Scenario only: " + rev.gap.toFixed(1) + " stars"}${num(d.rating) === null ? "" : " × 5–9% per star (historical Yelp restaurant research). Not a Google-specific forecast."} Actual ${esc(d.categoryLabel || "business")} revenue is unknown; all figures in ${esc(d.currency || "CAD")}.</p>
 <div class="src">${srcHtml}</div></div>
 <footer><div><b>DNA WEB</b> / dnaweb.ai</div><div>Evidence first, pressure never. · 1/1</div></footer>
 </div>`;
   }
   function reportDocument(d) {
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>${esc(d.name)} — DNA WEB Business Performance Audit</title><style>${REPORT_CSS}</style></head><body>${reportBody(d)}</body></html>`;
+<title>${esc(d.name)} — DNA WEB Business Performance Audit</title><style>${REPORT_CSS}</style></head><body>${reportBody(d)}<script>(${FIT_SOURCE})(document);addEventListener("beforeprint",()=>(${FIT_SOURCE})(document));</script></body></html>`;
+  }
+
+  /* Scale the report so it always prints on one Letter page (96 px/in, 11 in tall). The page keeps
+     its full 8.5 in width: width and min-height are divided by the zoom, so text reflows wider. */
+  function fitOnePage(doc) {
+    const p = doc.querySelector(".page"); if (!p) return 1;
+    const max = 1056 - 4;
+    const set = z => { p.style.zoom = z < 1 ? String(z) : ""; p.style.width = z < 1 ? "calc(8.5in / " + z + ")" : ""; p.style.minHeight = z < 1 ? "calc(11in / " + z + ")" : ""; };
+    const fits = z => { set(z); p.style.minHeight = ""; const h = p.getBoundingClientRect().height; set(z); return h <= max; };
+    if (fits(1)) { set(1); return 1; }
+    let lo = 0.5, hi = 1; /* largest zoom that still fits, to 0.5% */
+    for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
+    set(lo); return lo;
+  }
+  const FIT_SOURCE = fitOnePage.toString();
+
+  /* File name for a client's report: "<Business> - Business Performance Audit" (safe on every OS). */
+  function reportFileName(name) {
+    const n = String(name || "Client").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Client";
+    return n + " - Business Performance Audit";
   }
 
   /* ---------- customer landing page (pre-selected 5 stars) ---------- */
@@ -438,6 +462,6 @@ ${googleG(718, 1090)}
 </svg>`;
   }
 
-  return { DEFAULT_BASE, DEFAULT_ACCENT, SCORE_KEYS, LANDING_SCRIPT, LANDING_SCRIPT_HASH, REPORT_CSS, esc, validReview, reviewFromPlaceId, slugify, validSlug, validColor, landingUrl, parseInput, median, benchmark, scoreLocal, scoreLighthouse, scoreService, scoreReputation, overall, overallLabel, revenue, summary, actions, buildReport, reportBody, reportDocument, landingHTML, qrMatrix, qrSVG, posterSVG, fmtDate };
+  return { DEFAULT_BASE, DEFAULT_ACCENT, SCORE_KEYS, LANDING_SCRIPT, LANDING_SCRIPT_HASH, REPORT_CSS, esc, validReview, reviewFromPlaceId, slugify, validSlug, validColor, landingUrl, parseInput, median, benchmark, scoreLocal, scoreLighthouse, scoreService, scoreReputation, overall, overallLabel, revenue, summary, actions, buildReport, reportBody, reportDocument, fitOnePage, reportFileName, landingHTML, qrMatrix, qrSVG, posterSVG, fmtDate };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = ClientReviews;
