@@ -176,6 +176,76 @@ const ClientReviews = (() => {
     return d;
   }
 
+  /* City label ("Oakville, ON") and currency from a Google formatted address. */
+  function placeOf(address) {
+    const parts = String(address || "").split(",").map(s => s.trim()).filter(Boolean);
+    const country = parts.length > 1 ? parts[parts.length - 1] : "";
+    const i = parts.findIndex(p => /^[A-Z]{2}(\s+[A-Z0-9][A-Z0-9 -]{2,9})?$/.test(p));
+    const city = i > 0 ? parts[i - 1] + ", " + parts[i].slice(0, 2) : parts.length > 2 ? parts[parts.length - 2] : "";
+    return { city, currency: /canada/i.test(country) ? "CAD" : /united states|usa/i.test(country) ? "USD" : "CAD", short: parts.filter(p => !/^(canada|usa|united states)$/i.test(p)).join(", ") };
+  }
+
+  /* Raw collected data { f: listing, w: website audit, c: [[name, rating, count]] } -> report model.
+     Shared by the batch builder, the studio and the online app. */
+  function factsFromData(name, d, o) {
+    o = o || {};
+    const f = d.f || {}, w = d.w || { onpage: null, issues: [] }, c = d.c || [];
+    const date = o.date || new Date().toISOString().slice(0, 10);
+    const pretty = fmtDate(date).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
+    const brand = String(name).toLowerCase().split(/\s+/).slice(0, 2).join(" ");
+    const competitors = c.filter(([n]) => !String(n).toLowerCase().includes(brand)).map(([n, r, k]) => ({ name: n, rating: r, count: k }));
+    const host = (() => { try { return new URL(f.website).hostname.replace(/^www\./, ""); } catch (e) { return ""; } })();
+    const where = placeOf(f.address);
+    const local = Math.max(1, (f.website ? 1 : 0) + (f.phone ? 1 : 0) + (f.hours ? 1 : 0) + (f.unclaimed ? 0 : 1) + ((f.reviews || 0) >= 100 ? 1 : 0));
+    const service = Math.min(5, 1 + (f.website ? 1 : 0) + (w.shop ? 2 : 0) + (f.order_online ? 1 : 0));
+    const speed = num(w.speed) === null ? null : scoreLighthouse(w.speed, "perf");
+    const issues = w.issues || [];
+    const tested = ["Mobile speed", "backlinks", "organic traffic"].filter((x, i) => !(i === 0 && speed !== null));
+    const x = {
+      date, name, placeId: f.place_id, review: f.place_id ? reviewFromPlaceId(f.place_id) : "",
+      address: where.short || f.address || "", city: o.city || where.city, currency: o.currency || where.currency,
+      website: f.website, websiteHost: host, rating: f.rating ?? null, reviewCount: f.reviews ?? 0,
+      categoryLabel: String(f.type || "business").toLowerCase(), competitors,
+      distribution: f.dist || null, distributionApprox: false,
+      distributionSource: f.dist ? "Google Maps star breakdown, all " + f.reviews + " reviews" : "Star breakdown not published for this listing",
+      distributionNote: f.dist ? "Exact Google star counts at the snapshot date." : "Google does not publish a star breakdown for this listing.",
+      seoIssues: issues,
+      scoreOverrides: Object.assign({ local, onpage: w.onpage ?? null, speed, service }, f.rating == null ? { reputation: 1 } : {}),
+      seoNote: (num(w.onpage) === null ? "Website could not be checked" : "On-page score from 10 homepage checks (" + (issues.length ? "failed: " + issues.join(", ") : "all passed") + ")") +
+        (speed !== null ? ". Mobile speed from Google PageSpeed (" + Math.round(w.speed) + "/100)" : "") + ". " + tested.join(", ").replace(/^./, m => m.toUpperCase()) + " not tested.",
+      sources: [
+        "Google Maps listing data" + (o.source ? " (" + o.source + ")" : "") + ", snapshot " + pretty,
+        (f.dist ? "Google Maps star breakdown, " : "Google Maps listing, ") + pretty,
+        "DNA WEB homepage audit of " + (host || "website") + (speed !== null ? " + Google PageSpeed" : "") + ", " + pretty,
+        "Michael Luca, HBS Working Paper 12-016, Yelp study"
+      ]
+    };
+    const r = buildReport(x);
+    const b = r.benchmark;
+    const area = (where.city || "local").split(",")[0];
+    r.peerNote = b.peers ? `${b.higher} of ${b.peers} competitors rate higher (Google Maps “${f.type || "category"}” search, ${area} area, 15+ reviews). Not a live Google Maps rank.` : "";
+    return r;
+  }
+
+  /* Paid services matched to the weak areas of a report (prices in the report's currency). */
+  const SERVICES = {
+    reviews: { title: "Review growth program", price: 97, unit: "/month", why: "More genuine 5-star reviews lift the rating, the local rank and conversions." },
+    onpage: { title: "Local SEO fixes", price: 490, unit: " one-time", why: "Fix titles, descriptions, headings and local schema so Google matches you to nearby searches." },
+    local: { title: "Google Business Profile optimization", price: 290, unit: " one-time", why: "Complete hours, categories, photos, products and posts: the profile is the first thing customers see." },
+    speed: { title: "Mobile speed optimization", price: 390, unit: " one-time", why: "Faster mobile pages keep visitors who arrive from Google Maps." },
+    service: { title: "Website ordering & booking upgrade", price: 990, unit: " one-time", why: "Let customers order, book or buy online from the profile and the website." }
+  };
+  function offers(r) {
+    const s = r.scores || {}, out = [];
+    const add = (k, score) => out.push(Object.assign({ key: k, score }, SERVICES[k]));
+    if (num(r.rating) === null || (r.revenue && r.revenue.gap > 0) || (r.reviewCount || 0) < 100) add("reviews", s.reputation);
+    if (s.onpage == null || s.onpage < 4) add("onpage", s.onpage);
+    if (s.local != null && s.local < 5) add("local", s.local);
+    if (s.speed == null || s.speed < 4) add("speed", s.speed);
+    if (s.service != null && s.service < 4) add("service", s.service);
+    return out;
+  }
+
   /* ---------- formatting ---------- */
   const fmtInt = n => (num(n) === null ? "–" : Math.round(n).toLocaleString("en-US"));
   const fmtMoney = n => "$" + Math.round(n).toLocaleString("en-US");
@@ -462,6 +532,6 @@ ${googleG(718, 1090)}
 </svg>`;
   }
 
-  return { DEFAULT_BASE, DEFAULT_ACCENT, SCORE_KEYS, LANDING_SCRIPT, LANDING_SCRIPT_HASH, REPORT_CSS, esc, validReview, reviewFromPlaceId, slugify, validSlug, validColor, landingUrl, parseInput, median, benchmark, scoreLocal, scoreLighthouse, scoreService, scoreReputation, overall, overallLabel, revenue, summary, actions, buildReport, reportBody, reportDocument, fitOnePage, reportFileName, landingHTML, qrMatrix, qrSVG, posterSVG, fmtDate };
+  return { DEFAULT_BASE, DEFAULT_ACCENT, SCORE_KEYS, LANDING_SCRIPT, LANDING_SCRIPT_HASH, REPORT_CSS, esc, validReview, reviewFromPlaceId, slugify, validSlug, validColor, landingUrl, parseInput, median, benchmark, scoreLocal, scoreLighthouse, scoreService, scoreReputation, overall, overallLabel, revenue, summary, actions, buildReport, reportBody, reportDocument, fitOnePage, reportFileName, placeOf, factsFromData, offers, SERVICES, landingHTML, qrMatrix, qrSVG, posterSVG, fmtDate };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = ClientReviews;
