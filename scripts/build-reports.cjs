@@ -51,12 +51,19 @@ function facts(name, { f, w, c }) {
     const r = facts(name, d), slug = C.slugify(name), dir = path.join(root, "reports", slug);
     fs.mkdirSync(dir, { recursive: true });
     const html = C.reportDocument(r);
-    fs.writeFileSync(path.join(dir, "report.html"), html);
+    const base = C.reportFileName(r.name);
+    for (const old of fs.readdirSync(dir)) if (/^report\.(html|pdf|png)$|Business Performance Audit/.test(old)) fs.unlinkSync(path.join(dir, old));
+    fs.writeFileSync(path.join(dir, base + ".html"), html);
     fs.writeFileSync(path.join(dir, "facts.json"), JSON.stringify(r, null, 2));
     await page.setContent(html, { waitUntil: "load" });
-    await page.pdf({ path: path.join(dir, "report.pdf"), format: "Letter", printBackground: true, margin: { top: 0, bottom: 0, left: 0, right: 0 } });
     await page.setViewportSize({ width: 860, height: 1120 });
-    await page.locator(".page").screenshot({ path: path.join(dir, "report.png") });
+    await page.emulateMedia({ media: "print" });
+    await page.evaluate(() => document.fonts.ready);
+    const zoom = await page.evaluate(src => (0, eval)("(" + src + ")")(document), C.fitOnePage.toString());
+    await page.pdf({ path: path.join(dir, base + ".pdf"), format: "Letter", printBackground: true, margin: { top: 0, bottom: 0, left: 0, right: 0 } });
+    await page.emulateMedia({ media: "screen" });
+    await page.locator(".page").screenshot({ path: path.join(dir, base + ".png") });
+    if (zoom < 1) console.warn(`${name}: scaled to ${Math.round(zoom * 100)}% to fit one page`);
     index.push(`${name}: ${r.rating ?? "no rating"}★ (${r.reviewCount ?? 0}) · rank ${r.benchmark.rank ?? "–"}/${r.benchmark.total} · SEO ${r.seoOverall} · uplift ${r.revenue.low}-${r.revenue.high}%`);
   }
   await browser.close();

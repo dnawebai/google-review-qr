@@ -243,8 +243,8 @@
     if (cl.facts && cl.facts.placeId) cl.input = Object.assign({}, cl.input, { placeId: cl.facts.placeId });
     gather(cl);
   });
-  $("print").addEventListener("click", () => { const w = $("report").contentWindow; if (w) w.print(); });
-  $("dlreport").addEventListener("click", () => { if (current && current.report) save(new Blob([C.reportDocument(current.report)], { type: "text/html" }), slugOf(current) + "-report.html"); });
+  $("print").addEventListener("click", () => { const w = $("report").contentWindow; if (w) { C.fitOnePage(w.document); w.print(); } });
+  $("dlreport").addEventListener("click", () => { if (current && current.report) save(new Blob([C.reportDocument(current.report)], { type: "text/html" }), C.reportFileName(current.report.name) + ".html"); });
   $("approve").addEventListener("click", () => {
     const cl = current; if (!cl || !cl.report) return;
     if (!C.validReview(cl.facts.review)) { alert("Add the client's Google review link (Adjust data → Google review link) before approving."); return; }
@@ -307,7 +307,7 @@
     const spec = clientSpec(cl), poster = C.posterSVG(spec, { measure }), qr = C.qrSVG(spec.landingUrl);
     return {
       spec, files: {
-        "report.html": C.reportDocument(cl.report),
+        [C.reportFileName(cl.report.name) + ".html"]: C.reportDocument(cl.report),
         "page/index.html": C.landingHTML(spec),
         "sign.svg": poster, "sign.png": await svgToPng(poster, 2048, 3072),
         "qr.svg": qr, "qr.png": await svgToPng(qr, 1200, 1200),

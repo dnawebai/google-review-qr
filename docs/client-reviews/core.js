@@ -277,7 +277,27 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
   }
   function reportDocument(d) {
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>${esc(d.name)} — DNA WEB Business Performance Audit</title><style>${REPORT_CSS}</style></head><body>${reportBody(d)}</body></html>`;
+<title>${esc(d.name)} — DNA WEB Business Performance Audit</title><style>${REPORT_CSS}</style></head><body>${reportBody(d)}<script>(${FIT_SOURCE})(document);addEventListener("beforeprint",()=>(${FIT_SOURCE})(document));</script></body></html>`;
+  }
+
+  /* Scale the report so it always prints on one Letter page (96 px/in, 11 in tall). The page keeps
+     its full 8.5 in width: width and min-height are divided by the zoom, so text reflows wider. */
+  function fitOnePage(doc) {
+    const p = doc.querySelector(".page"); if (!p) return 1;
+    const max = 1056 - 4;
+    const set = z => { p.style.zoom = z < 1 ? String(z) : ""; p.style.width = z < 1 ? "calc(8.5in / " + z + ")" : ""; p.style.minHeight = z < 1 ? "calc(11in / " + z + ")" : ""; };
+    const fits = z => { set(z); p.style.minHeight = ""; const h = p.getBoundingClientRect().height; set(z); return h <= max; };
+    if (fits(1)) { set(1); return 1; }
+    let lo = 0.5, hi = 1; /* largest zoom that still fits, to 0.5% */
+    for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
+    set(lo); return lo;
+  }
+  const FIT_SOURCE = fitOnePage.toString();
+
+  /* File name for a client's report: "<Business> - Business Performance Audit" (safe on every OS). */
+  function reportFileName(name) {
+    const n = String(name || "Client").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Client";
+    return n + " - Business Performance Audit";
   }
 
   /* ---------- customer landing page (pre-selected 5 stars) ---------- */
@@ -442,6 +462,6 @@ ${googleG(718, 1090)}
 </svg>`;
   }
 
-  return { DEFAULT_BASE, DEFAULT_ACCENT, SCORE_KEYS, LANDING_SCRIPT, LANDING_SCRIPT_HASH, REPORT_CSS, esc, validReview, reviewFromPlaceId, slugify, validSlug, validColor, landingUrl, parseInput, median, benchmark, scoreLocal, scoreLighthouse, scoreService, scoreReputation, overall, overallLabel, revenue, summary, actions, buildReport, reportBody, reportDocument, landingHTML, qrMatrix, qrSVG, posterSVG, fmtDate };
+  return { DEFAULT_BASE, DEFAULT_ACCENT, SCORE_KEYS, LANDING_SCRIPT, LANDING_SCRIPT_HASH, REPORT_CSS, esc, validReview, reviewFromPlaceId, slugify, validSlug, validColor, landingUrl, parseInput, median, benchmark, scoreLocal, scoreLighthouse, scoreService, scoreReputation, overall, overallLabel, revenue, summary, actions, buildReport, reportBody, reportDocument, fitOnePage, reportFileName, landingHTML, qrMatrix, qrSVG, posterSVG, fmtDate };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = ClientReviews;
