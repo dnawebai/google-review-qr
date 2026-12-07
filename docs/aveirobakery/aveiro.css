@@ -1,0 +1,12 @@
+
+:root{font:16px/1.5 system-ui,sans-serif;color:#202124;background:#f7f8fa}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 16px}
+main{max-width:420px;margin:5vh auto;padding:24px;background:#fff;border:1px solid #dadce0;border-radius:20px;text-align:center}
+h1{font-size:24px;margin:10px 0 22px}
+.logo{display:block;width: min(250px, 90%);height:auto;margin:auto}
+h2{font-size:18px;margin:22px 0 8px}
+.stars{color:#9b7410;font-size:clamp(28px,9vw,44px);line-height:1.25;letter-spacing:.07em;margin:12px 0 22px}
+.note{color:#5f6368;font-size:14px;margin:12px 0 24px}
+.primary{display:block;background:#1967d2;border-radius:10px;padding:14px;color:#fff;font-weight:600;text-decoration:none}
+.primary:focus-visible{outline:3px solid #202124;outline-offset:4px}
