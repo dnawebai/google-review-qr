@@ -1,0 +1,8 @@
+{
+  "name": "Aveiro Bakery",
+  "slug": "aveiro-bakery",
+  "placeId": "ChIJ4WNZeE5dK4gRlYtszhMUFUY",
+  "accent": "#E8B10A",
+  "logoSvgFile": "aveiro-bakery-logo.svg",
+  "alsoWrite": ["docs/demos/aveiro-personal-review.html"]
+}
