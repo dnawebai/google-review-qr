@@ -30,6 +30,10 @@
     {
       "source": "/aveirobakery",
       "destination": "/aveirobakery/index.html"
+    },
+    {
+      "source": "/aveiro.css",
+      "destination": "/aveirobakery/aveiro.css"
     }
   ]
 }
