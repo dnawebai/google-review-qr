@@ -371,9 +371,9 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
   }
 
   /* ---------- customer landing page (pre-selected 5 stars) ---------- */
-  const LANDING_SCRIPT = `"use strict";(()=>{const r=[...document.querySelectorAll('input[name="rating"]')],c=document.getElementById("chosen"),t=document.getElementById("comment"),g=document.getElementById("go"),n=document.getElementById("tip");function paint(){const s=r.find(i=>i.checked)||r[4],v=Number(s.value);r.forEach(i=>i.parentElement.classList.toggle("on",Number(i.value)<=v));c.textContent=v+" / 5 selected";}r.forEach(i=>i.addEventListener("change",paint));paint();g.addEventListener("click",e=>{const x=t.value.trim();if(!x||!navigator.clipboard)return;e.preventDefault();const go=()=>{location.href=g.href;};navigator.clipboard.writeText(x).then(()=>{n.textContent="Comment copied. Paste it on Google.";setTimeout(go,800);},go);});})();`;
+  const LANDING_SCRIPT = String.raw`"use strict";(()=>{const r=[...document.querySelectorAll('input[name="rating"]')],c=document.getElementById("chosen"),t=document.getElementById("comment"),w=document.getElementById("reviewguard-warning"),b=document.getElementById("copy-comment");function paint(){const s=r.find(i=>i.checked),v=s?Number(s.value):0;r.forEach(i=>i.parentElement.classList.toggle("on",Number(i.value)<=v));c.textContent=v?v+" / 5 selected":"No rating selected";}function check(){const x=t.value.normalize("NFKC"),issues=[];if(/https?:\/\/|\bwww\./i.test(x))issues.push("website links");if(/\b[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}\b/i.test(x))issues.push("email addresses");if(/(?:^|[^\d])(?:\+?1[ .\-]?)?(?:\(\d{3}\)|\d{3})[ .\-]?\d{3}[ .\-]?\d{4}(?!\d)/.test(x))issues.push("phone numbers");const msg=issues.length?"Possible Google review policy issue: "+issues.join(", ")+". Please check before posting. Honest positive and negative experiences are welcome.":"";if(w.textContent!==msg)w.textContent=msg;w.hidden=!msg;return issues;}r.forEach(i=>i.addEventListener("change",paint));t.addEventListener("input",()=>{b.textContent="Copy comment";check();});paint();check();b.addEventListener("click",async()=>{if(!t.value.trim()){b.textContent="Copy comment";return;}check();try{await navigator.clipboard.writeText(t.value.trim());b.textContent="Copied — paste on Google";}catch{t.focus();t.select();b.textContent="Select and copy manually";}});})();`;
 
-  const LANDING_SCRIPT_HASH = "DyoUyEjd8uz3Tw8kKQ+dbvbStVmAIJ1n295Sbn+FfnQ="; /* sha256 of LANDING_SCRIPT, checked by test.cjs */
+  const LANDING_SCRIPT_HASH = "bwXmJMWkTsqh3XJB/DRXPASM18JqUxnAWueL/uvPYOg="; /* sha256 of LANDING_SCRIPT, checked by test.cjs */
 
   function wordmarkHTML(name, accent) {
     const words = String(name).trim().split(/\s+/);
@@ -388,7 +388,7 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
     if (c.logoSvg) logo = c.logoSvg;
     else if (c.logoDataUri && /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(c.logoDataUri)) logo = `<img class="logo" src="${c.logoDataUri}" alt="${esc(c.name)}">`;
     else logo = wordmarkHTML(c.name, accent);
-    const stars = [1, 2, 3, 4, 5].map(v => `<label class="star"><input type="radio" name="rating" value="${v}" aria-label="${v} star${v > 1 ? "s" : ""}"${v === 5 ? " checked" : ""}><span aria-hidden="true">★</span></label>`).join("");
+    const stars = [1, 2, 3, 4, 5].map(v => `<label class="star"><input type="radio" name="rating" value="${v}" aria-label="${v} star${v > 1 ? "s" : ""}"><span aria-hidden="true">★</span></label>`).join("");
     return `<!doctype html>
 <html lang="en">
 <head>
@@ -415,6 +415,7 @@ textarea{display:block;width:100%;min-height:96px;font:inherit;border:1px solid 
 textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
 .primary{display:block;margin-top:18px;background:#1967d2;border-radius:12px;padding:15px;color:#fff;font-weight:700;font-size:18px;text-decoration:none;transition:transform 160ms cubic-bezier(.23,1,.32,1)}.primary:active{transform:scale(.97)}
 .primary:focus-visible{outline:3px solid #202124;outline-offset:4px}
+.reviewguard-warning{color:#7a3e00;background:#fff4db;padding:10px;border-radius:8px;text-align:left;font-size:14px}.copy-comment{margin-top:10px;padding:10px 14px;border:1px solid #bdc1c6;border-radius:8px;background:white;color:#202124;font:inherit;cursor:pointer}.copy-comment:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
 .tip{font-size:13px;color:#5f6368;margin:12px 0 0}
 </style>
 </head>
@@ -423,11 +424,13 @@ textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
 <h1>${logo}</h1>
 <p class="lead"><strong>Your feedback helps ${esc(c.name)} <em>grow</em>.</strong><br>Every voice makes a difference!</p>
 <fieldset><legend>Rate your experience</legend><div class="choices">${stars}</div></fieldset>
-<p id="chosen" aria-live="polite">5 / 5 selected</p>
+<p id="chosen" aria-live="polite">No rating selected</p>
 <label class="c" for="comment">Optional comment</label>
 <textarea id="comment" maxlength="4000" placeholder="Write about your own experience"></textarea>
+<p id="reviewguard-warning" class="reviewguard-warning" role="status" aria-live="polite" hidden></p>
+<button id="copy-comment" type="button" class="copy-comment">Copy comment</button>
 <a id="go" class="primary" href="${esc(c.review)}" rel="noopener noreferrer">Post on Google</a>
-<p class="tip" id="tip">On Google, tap your stars and paste your comment to post.</p>
+<p class="tip" id="tip">Optional draft check runs on this device. Choose your rating and publish on Google; you can paste your draft if you wish.</p>
 </main>
 <script>${LANDING_SCRIPT}</script>
 </body>

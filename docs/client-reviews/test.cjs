@@ -42,9 +42,11 @@ const html = C.reportDocument(d);
 assert(html.includes("Aveiro &lt;Bakery&gt;") && !html.includes("Aveiro <Bakery>"));
 assert(html.includes("+2.0% to +3.6%") && html.includes("+$25k to +$45k / year"));
 
-// landing page: 5 stars pre-selected, links only to Google, escapes names
+// landing page: neutral rating, optional advisory, direct Google link, escapes names
 const page = C.landingHTML({ name: "Tom & Jerry's", review: "https://g.page/r/Abc123/review", accent: "#123456" });
-assert(page.includes('value="5" aria-label="5 stars" checked'));
+assert(!/type="radio"[^>]*\bchecked\b/.test(page));
+assert(page.includes('id="reviewguard-warning"') && page.includes('id="copy-comment"'));
+assert(page.includes("connect-src 'none'"));
 assert(page.includes('href="https://g.page/r/Abc123/review"'));
 assert(page.includes("Tom &amp; Jerry&#39;s"));
 assert.throws(() => C.landingHTML({ name: "x", review: "https://evil.example/review" }));
