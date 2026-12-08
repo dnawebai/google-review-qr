@@ -63,28 +63,31 @@
       mapsUrl: place.googleMapsURI || null, categoryLabel: (place.primaryTypeDisplayName || "").toLowerCase() || null,
       distribution: reviews.length ? dist : null, distributionApprox: false, distributionScope: "sample",
       distributionSource: reviews.length ? "Google sample: " + reviews.length + " most relevant reviews" : "No review sample returned",
-      radiusKm: 5, competitors: []
+      competitors: []
     };
     facts.distributionNote = "Google does not publish exact star counts. These shares come from the " + reviews.length + " reviews Google returns, not from all " + (facts.reviewCount || "") + " reviews.";
     status(facts.name + ": finding nearby competitors…");
-    facts.competitors = await competitors(lib, place).catch(() => []);
+    const research = await competitors(lib, place);
+    facts.competitors = research.peers;
+    facts.peerResearch = { radiusKm: research.radiusKm, status: research.status };
     return facts;
   }
   async function competitors(lib, place) {
+    const { researchLocalPeers } = await import("./local-peers.mjs");
     const { Place, SearchNearbyRankPreference } = lib;
-    const fields = ["id", "displayName", "rating", "userRatingCount", "primaryType"];
-    let list = [];
-    if (place.primaryType && place.location) {
-      try {
-        ({ places: list } = await Place.searchNearby({ fields, locationRestriction: { center: place.location, radius: 5000 }, includedPrimaryTypes: [place.primaryType], maxResultCount: 20, rankPreference: SearchNearbyRankPreference ? SearchNearbyRankPreference.POPULARITY : undefined }));
-      } catch { list = []; }
-    }
-    if (list.length < 3 && place.primaryType && place.location) {
-      const q = (place.primaryTypeDisplayName || "business") + " near " + (place.formattedAddress || "");
-      ({ places: list } = await Place.searchByText({ textQuery: q, fields, maxResultCount: 20, locationBias: { center: place.location, radius: 5000 } }));
-    }
-    return list.filter(p => p.id !== place.id && p.rating != null && p.primaryType === place.primaryType)
-      .map(p => ({ name: p.displayName, rating: p.rating, count: p.userRatingCount || 0 }));
+    const fields = ["id", "displayName", "rating", "userRatingCount", "primaryType", "businessStatus", "location", "addressComponents"];
+    const adapt = entry => ({
+      id: entry.id, name: entry.displayName, rating: entry.rating, userRatingCount: entry.userRatingCount,
+      primaryType: entry.primaryType, businessStatus: entry.businessStatus, addressComponents: entry.addressComponents,
+      location: entry.location ? { latitude: entry.location.lat(), longitude: entry.location.lng() } : null,
+    });
+    return researchLocalPeers(adapt(place), async (_, radius, category) => {
+      const { places } = await Place.searchNearby({
+        fields, locationRestriction: { center: place.location, radius },
+        includedPrimaryTypes: [category], maxResultCount: 20, rankPreference: SearchNearbyRankPreference?.DISTANCE,
+      });
+      return places.map(adapt);
+    });
   }
   const ISSUE = { "document-title": "page title", "meta-description": "meta description", "viewport": "mobile viewport", "http-status-code": "HTTP status", "is-crawlable": "indexing blocked", "image-alt": "image alt text", "link-text": "descriptive links", "crawlable-anchors": "crawlable links", "canonical": "canonical URL", "robots-txt": "robots.txt" };
   async function pageSpeed(url, key) {
@@ -231,6 +234,10 @@
     F.distribution = dist.some(Boolean) ? dist : null;
     F.distributionScope = "sample";
     F.competitors = v("competitors").split(/\n/).map(l => l.split("|").map(s => s.trim())).filter(p => p[0] && p[1] && !isNaN(+p[1])).map(p => ({ name: p[0], rating: +p[1], count: +(p[2] || 0) }));
+    if (F.address !== before?.address || F.city !== before?.city ||
+      JSON.stringify(F.competitors) !== JSON.stringify((before?.competitors || []).map(({ name, rating, count }) => ({ name, rating, count })))) {
+      delete F.peerResearch;
+    }
     F.scoreOverrides = {}; C.SCORE_KEYS.forEach(([k]) => { const x = v("s_" + k); F.scoreOverrides[k] = x === "" ? null : +x; });
     F.summaryOverride = before && v("summary") !== before.summary ? v("summary") : F.summaryOverride;
     F.actionsOverride = before && v("actions") !== before.actions ? v("actions") : F.actionsOverride;

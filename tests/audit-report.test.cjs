@@ -190,3 +190,60 @@ test("digital service scores use homepage link evidence and category-specific re
     assert.ok(!live.offers(unassessed).some(offer => offer.key === "service"));
   }
 });
+
+function peerListing(id, overrides = {}) {
+  return {
+    id, name: id, primaryType: "bakery", businessStatus: "OPERATIONAL", rating: 4.7, userRatingCount: 30,
+    location: { latitude: 43.45, longitude: -79.65 },
+    addressComponents: [
+      { types: ["locality"], shortText: "Oakville" },
+      { types: ["administrative_area_level_1"], shortText: "ON" },
+      { types: ["country"], shortText: "CA" },
+    ],
+    ...overrides,
+  };
+}
+
+test("local peer research expands, then stops at a sufficient verified same-market sample", async () => {
+  const { researchLocalPeers } = await import("../app/supabase/functions/_shared/local-peers.mjs");
+  const target = peerListing("target");
+  const calls = [];
+  const east = { latitude: 43.52, longitude: -79.65 };
+  const differentMarket = target.addressComponents.map((component, i) => i === 0 ? { ...component, shortText: "Burlington" } : component);
+  const result = await researchLocalPeers(target, async (center, radius, category) => {
+    assert.deepEqual(center, target.location);
+    assert.equal(category, "bakery");
+    calls.push(radius);
+    const local = [peerListing("a"), target, peerListing("low", { userRatingCount: 14 }),
+      peerListing("no-rating", { rating: null }), peerListing("other-city", { addressComponents: differentMarket }),
+      peerListing("closed", { businessStatus: "CLOSED_TEMPORARILY" }), peerListing("other-category", { primaryType: "cafe" }),
+      peerListing("unverified", { businessStatus: null }), peerListing("far", { location: east })];
+    return radius === 5000 ? local : [peerListing("a"), peerListing("b", { location: east }), peerListing("c", { location: east })];
+  });
+  assert.deepEqual(calls, [5000, 10000]);
+  assert.deepEqual(result.peers.map(peer => peer.id), ["a", "b", "c"]);
+  assert.equal(result.radiusKm, 10);
+  assert.equal(result.status, "searched");
+});
+
+test("missing market and failed searches produce no rank and disclose the gap", async () => {
+  const { researchLocalPeers } = await import("../app/supabase/functions/_shared/local-peers.mjs");
+  const unknown = await researchLocalPeers(peerListing("target", { addressComponents: [] }), () => assert.fail("Unverified target"));
+  assert.equal(unknown.status, "unverified-target");
+  const calls = [];
+  const result = await researchLocalPeers(peerListing("target"), async (_, radius) => {
+    calls.push(radius);
+    if (radius === 10000) throw Error("Provider timeout");
+    return [];
+  });
+  assert.deepEqual(calls, [5000, 10000, 20000]);
+  assert.equal(result.status, "incomplete");
+  const report = live.factsFromData("Target", {
+    f: { title: "Target", address: "Oakville, ON, Canada", rating: 4.6, reviews: 44, peerResearch: result },
+    c: [],
+  });
+  assert.equal(report.benchmark.rank, null);
+  assert.match(report.peerNote, /No verified same-market, same-category peers/);
+  assert.match(report.peerNote, /Some searches could not be completed/);
+  assert.doesNotMatch(live.reportDocument(report), />1 \/ 1</);
+});

@@ -29,3 +29,11 @@ if (process.argv.includes("--check")) {
 } else {
   fs.writeFileSync(studioPath, generated);
 }
+
+const peers = fs.readFileSync(path.join(root, "app/supabase/functions/_shared/local-peers.mjs"), "utf8");
+const studioPeers = path.join(root, "docs/client-reviews/local-peers.mjs");
+if (process.argv.includes("--check")) {
+  if (fs.readFileSync(studioPeers, "utf8") !== peers) throw new Error("Regenerate the Studio local peer research module.");
+} else {
+  fs.writeFileSync(studioPeers, peers);
+}

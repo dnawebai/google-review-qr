@@ -183,6 +183,14 @@ const ClientReviews = (() => {
     d.revenue = revenue(d.revenueEvidence ? f.rating : null, 4.9, 1250000);
     d.currency = f.currency || placeOf(f.address).currency;
     d.templateVersion = "DNA-WEB-AUDIT-1.0";
+    if (d.peerResearch) {
+      const scope = d.peerResearch.radiusKm ? ` within ${d.peerResearch.radiusKm} km` : "";
+      const incomplete = d.peerResearch.status === "incomplete" ? " Some searches could not be completed." : "";
+      d.peerNote = bm.rank
+        ? `${bm.higher} of ${bm.peers} comparable Google listings rate higher. Same-market, same-category sample${scope}.${incomplete}`
+        : bm.peers && d.rating == null ? "Ranking unavailable because the audited business has no verified Google rating."
+          : `No verified same-market, same-category peers were available${scope}.${incomplete}`;
+    }
     d.summary = f.summaryOverride || summary(d);
     d.actions = f.actionsOverride || actions(d);
     return d;
@@ -223,7 +231,7 @@ const ClientReviews = (() => {
       date, name: f.title || name, placeId: f.place_id, review: f.place_id ? reviewFromPlaceId(f.place_id) : "",
       address: f.address || "", city: o.city || where.city, currency: o.currency || where.currency,
       website: f.website, websiteHost: host, rating: f.rating ?? null, reviewCount: f.reviews ?? null,
-      categoryLabel: String(f.type || "business").toLowerCase(), competitors,
+      categoryLabel: String(f.type || "business").toLowerCase(), competitors, peerResearch: f.peerResearch,
       distribution: f.dist || null, distributionApprox: !!f.distributionApprox,
       distributionSource: f.distributionSource || (f.dist ? "Google review distribution" : "No verified star distribution"),
       distributionNote: f.distributionNote || (f.dist ? "Snapshot of the Google listing." : "The available listing did not include star counts."),
@@ -247,7 +255,7 @@ const ClientReviews = (() => {
     const r = buildReport(x);
     const b = r.benchmark;
     const area = (where.city || "local").split(",")[0];
-    r.peerNote = b.rank ? `${b.higher} of ${b.peers} competitors rate higher (Google listing sample, ${area} area, 15+ reviews). This is a sample benchmark.` : "";
+    if (!r.peerResearch) r.peerNote = b.rank ? `${b.higher} of ${b.peers} competitors rate higher (Google listing sample, ${area} area, 15+ reviews). This is a sample benchmark.` : "";
     return r;
   }
 
@@ -420,14 +428,14 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
 <p class="lede"${edit}>${esc(d.summary)}</p>
 <div class="cards">
 <div class="card"><div class="kicker">Google rating</div><div class="big">${d.rating == null ? "–" : new Intl.NumberFormat(d.locale || "en-CA", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(d.rating) + " / 5"}</div><div class="sub">${fmtInt(d.reviewCount)} Google reviews [1]</div></div>
-<div class="card"><div class="kicker">Local benchmark</div><div class="big ${benchTone}">${b.rank ? b.rank + " / " + b.total : "Not available"}</div><div class="sub">Nearby median: ${fmtRating(b.median)} [1]</div></div>
+<div class="card"><div class="kicker">Local benchmark</div><div class="big ${benchTone}">${b.rank ? b.rank + " / " + b.total : "–"}</div><div class="sub">Nearby median: ${fmtRating(b.median)} [1]</div></div>
 <div class="card"><div class="kicker">SEO assessment</div><div class="big ${tone(d.seoOverall, 4.3, 3)}">${d.seoOverall == null ? "–" : d.seoOverall.toFixed(1) + " / 5"}</div><div class="sub">${esc(d.seoLabel)}${d.seoComplete ? "" : " · preliminary"} [3]</div></div>
 </div>
 <div class="grid2">
 <div class="box"><h2><span>01</span>Customer reviews</h2><div class="sub">${esc(d.distributionSource || "No verified star distribution")} [2]${distTotal ? " · " + number.format(distTotal) + " ratings" : ""}</div>
 <div class="dist">${distRows}</div><div class="note"${edit}>${esc(d.distributionNote || "Google does not publish exact star counts. Shares above come from the sample named, not from every Google review.")}</div></div>
 <div class="box"><h2><span>02</span>${esc(d.city ? d.city.split(",")[0] + " competitors" : "Nearby competitors")}</h2><div class="sub">Google rating / total reviews [1]</div>
-<table>${table}</table><div class="note">${d.peerNote ? esc(d.peerNote) : b.peers ? `${b.higher} of ${b.peers} nearby ${esc(d.categoryLabel || "similar")} businesses rate higher. Selected local comparison group. This is a sample benchmark.` : "No verified peer group was available for ranking."}</div></div>
+<table>${table}</table><div class="note">${d.peerNote ? esc(d.peerNote) : b.rank ? `${b.higher} of ${b.peers} nearby ${esc(d.categoryLabel || "similar")} businesses rate higher. Selected local comparison group. This is a sample benchmark.` : "No verified peer group was available for ranking."}</div></div>
 </div>
 <div class="box" style="margin-bottom:12px"><h2><span>03</span>Search engine optimization <small class="sub" style="margin-left:auto;font-weight:400">1 = poor / 5 = excellent</small></h2>
 <div class="seo"><div>${seoRows}</div><div class="vr"></div><div><div style="color:#2563eb;font-weight:700;margin-top:6px">Priority actions</div><p style="margin:4px 0"${edit}>${esc(d.actions)}</p>
