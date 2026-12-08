@@ -22,8 +22,8 @@
   }
   function show(view) {
     for (const v of ["start", "scan", "result", "mine"]) $(v).hidden = v !== view;
-    $("how").hidden = $("made").hidden = $("pricing").hidden = $("faq").hidden = view === "scan";
-    if (view !== "scan") scrollTo({ top: 0, behavior: "smooth" });
+    for (const id of ["program", "case-study", "how", "pricing", "faq"]) { const el = $(id); if (el) el.hidden = view === "scan"; }
+    if (view !== "start" || !location.hash) scrollTo({ top: 0, behavior: "instant" });
   }
 
   /* ---------- accounts (Supabase GoTrue REST): email first, then log in, sign up, forgot, reset ---------- */
@@ -247,6 +247,16 @@
   /* ---------- 1. start ---------- */
   const EXAMPLE = "https://www.google.com/maps/place/Casa+Cipriani+New+York/@40.7010955,-74.0118779,17z/data=!3m1!4b1!4m6!3m5!1s0x89c25a14a047d5d1:0x1723e16babcfba81!8m2!3d40.7010955!4d-74.0118779";
   $("tryExample").onclick = () => { $("q").value = EXAMPLE; $("go").requestSubmit(); };
+  $("shareCase").onclick = async () => {
+    const url = new URL(BASE + "/#case-study", "https://dnaweb.ai").href;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("Public case-study link copied.");
+    } catch {
+      $("caseLink").hidden = false;
+      $("caseLink").focus();
+    }
+  };
   $("go").addEventListener("submit", e => { e.preventDefault(); analyze($("q").value); });
   $("newAudit").onclick = () => { history.pushState(null, "", BASE + "/"); show("start"); $("q").focus(); };
 
@@ -254,7 +264,7 @@
   const STEPS = [
     "Reading your Google Maps link", "Finding the business on Google", "Checking rating and review volume",
     "Benchmarking competitors within 5 km", "Running 10 website SEO checks", "Testing mobile speed (Google PageSpeed)",
-    "Estimating your revenue opportunity", "Building your QR sign and 5-star page",
+    "Estimating your revenue opportunity", "Building your QR sign and review page",
   ];
   function countUp(el, to, dec = 0) {
     const t0 = performance.now(), dur = 900;
@@ -297,18 +307,26 @@
   /* ---------- 3. result ---------- */
   let current = null, model = null, brand = { accent: C.DEFAULT_ACCENT, logo: null };
   function open(rep, fresh) {
-    current = rep; store.set("crq.last", rep.id);
+    current = rep; model = null;
+    $("growth").hidden = $("resultTools").hidden = true;
+    $("resActions").replaceChildren();
+    $("resEyebrow").textContent = "Business performance audit";
+    $("customerPreview").open = false;
+    $("phoneFrame").removeAttribute("src");
+    ++testRun;
+    store.set("crq.last", rep.id);
     history.replaceState(null, "", BASE + "/?r=" + rep.id);
     brand = { accent: C.DEFAULT_ACCENT, logo: rep.logo || null }; // sign colours are fixed
     show("result");
     $("resName").textContent = rep.name;
     if (rep.status !== "ready" || !rep.data) return openQueued(rep);
+    $("growth").hidden = $("resultTools").hidden = false;
     model = C.factsFromData(rep.name, rep.data, {});
     $("resAddr").textContent = [model.address, model.websiteHost].filter(Boolean).join(" · ");
     $("resEyebrow").textContent = "Business performance audit · " + C.fmtDate(model.date).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
     paintPaid(); paintKpis(); paintGain(); paintReport(); paintOffers(); paintSetup();
     renderPoster().then(runTest); autoLogo(rep);
-    if (fresh && !rep.full) setTimeout(() => toast("Your free audit is ready. Scroll down to see your QR sign test."), 400);
+    if (fresh && !rep.full) setTimeout(() => toast("Your free audit is ready. See your recommended actions and QR sign below."), 400);
   }
   function openQueued(rep) {
     $("resAddr").textContent = "";
@@ -372,11 +390,30 @@
     let html = C.reportDocument(model);
     if (!isFull()) html = html.replace("</style>", PREVIEW_CSS + "</style>");
     const f = $("reportFrame");
-    f.onload = () => {
-      try { const d = f.contentDocument, w = f.clientWidth; d.documentElement.style.zoom = String(Math.min(1, (w - 8) / 860)); d.documentElement.style.overflowX = "hidden"; } catch { /* sandboxed */ }
-    };
     f.srcdoc = html;
   }
+  function fitPreview(frame, pageSelector, scale) {
+    function fit() {
+      try {
+        const doc = frame.contentDocument;
+        const page = doc?.querySelector(pageSelector);
+        if (!page || !frame.clientWidth) return;
+        doc.documentElement.style.overflow = "hidden";
+        if (scale) doc.documentElement.style.zoom = String(Math.min(1, frame.clientWidth / 850));
+        frame.style.height = Math.ceil(page.getBoundingClientRect().bottom + (scale ? 16 : 28)) + "px";
+      } catch { /* The full customer page is also available through its direct link. */ }
+    }
+    frame.addEventListener("load", fit);
+    // Observe width changes, including opening the collapsed customer preview.
+    let width = 0;
+    new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width === width) return;
+      width = entry.contentRect.width;
+      fit();
+    }).observe(frame);
+  }
+  fitPreview($("reportFrame"), ".page", true);
+  fitPreview($("phoneFrame"), "main", false);
   function printReport() {
     const w = window.open("", "_blank");
     if (!w) return toast("Allow pop-ups to print the report.");
@@ -392,9 +429,9 @@
   }
   function paintOffers() {
     const list = C.offers(model);
-    if (!list.length) list.push(Object.assign({ key: "reviews" }, C.SERVICES.reviews));
-    $("offers").innerHTML = list.map(o => `<div class="offer"><span class="score ${o.score == null ? "" : o.score >= 4 ? "green" : o.score >= 3 ? "amber" : "red"}">${o.score == null ? "Not measured" : "Score " + o.score + "/5"}</span>
-      <h3>${esc(o.title)}</h3><p>${esc(o.why)}</p><div class="pr">US$${o.price}<small>${esc(o.unit)}</small></div>
+
+    $("offers").innerHTML = list.map(o => `<div class="offer"><span class="score ${o.score == null ? "" : o.score >= 4 ? "green" : o.score >= 3 ? "amber" : "red"}">${o.score == null ? "Available service" : "Score " + o.score + "/5"}</span>
+      <h3>${esc(o.title)}</h3><p>${esc(o.why)}</p><div class="pr">${o.price == null ? "Custom quote" : `US$${o.price}<small>${esc(o.unit)}</small>`}</div>
       <button class="btn ghost sm" data-lead="${esc(o.key)}">Request</button></div>`).join("");
   }
   function paintSetup() {
@@ -436,7 +473,10 @@
   let testRun = 0;
   async function runTest() {
     const run = ++testRun, url = landingUrl(), list = $("testList");
-    const steps = [["scan", "QR code scans"], ["url", "Opens " + url.replace(/^https?:\/\//, "")], ["page", "Review page is online"], ["stars", "5 stars pre-selected"], ["google", "“Post on Google” opens this business's review form"]];
+    $("previewLink").href = url;
+    $("qrTag").textContent = "Testing…";
+    $("qrTag").className = "tag";
+    const steps = [["scan", "QR code scans"], ["url", "Opens " + url.replace(/^https?:\/\//, "")], ["page", "Review page is online"], ["stars", "Customers choose 1 to 5 stars"], ["google", "“Post on Google” opens this business's review form"]];
     list.innerHTML = steps.map(([id, t]) => `<li id="t-${id}">${esc(t)}</li>`).join("");
     const mark = (id, ok, extra) => { const li = $("t-" + id); if (!li) return; li.className = ok ? "ok" : "bad"; if (extra) li.textContent += " · " + extra; };
     let allOk = true;
@@ -451,12 +491,13 @@
       const html = await r.text();
       if (run !== testRun) return;
       mark("page", r.ok);
-      mark("stars", /value="5" aria-label="5 stars" checked/.test(html));
+      const starsOk = /value="1" aria-label="1 star"/.test(html) && /value="5" aria-label="5 stars"/.test(html) && !/name="rating"[^>]*checked/.test(html);
+      mark("stars", starsOk);
       const placeOk = html.includes("writereview?placeid=" + encodeURIComponent(model.placeId || "")) || html.includes("writereview?placeid=" + (model.placeId || ""));
       mark("google", placeOk);
-      allOk = allOk && r.ok && placeOk;
-      $("phoneFrame").src = url + "?t=" + Date.now();
-    } catch (e) { allOk = false; for (const [id] of steps) { const li = $("t-" + id); if (li && !li.className) li.className = "bad"; } }
+      allOk = allOk && r.ok && placeOk && starsOk;
+      if (r.ok) $("phoneFrame").src = url + "?t=" + Date.now();
+    } catch (e) { if (run !== testRun) return; allOk = false; for (const [id] of steps) { const li = $("t-" + id); if (li && !li.className) li.className = "bad"; } }
     $("qrTag").textContent = allOk ? "Auto-tested ✓" : "Test failed"; $("qrTag").className = "tag " + (allOk ? "ok" : "bad");
   }
   let brandTimer = null;
@@ -563,7 +604,7 @@
     const l = e.target.closest("[data-lead]"); if (l) { e.preventDefault(); askLead(l.dataset.lead); }
   });
   async function buy(plan, btn) {
-    if (!current || !model) { show("start"); $("q").focus(); return toast("Start with your free audit: paste your Google Maps link."); }
+    if ($("result").hidden || !current || !model) { show("start"); $("q").focus(); return toast("Start with your free audit: paste your Google Maps link."); }
     if (current.full) return toast("This report is already unlocked.");
     const ok = await needLogin(plan === "kit" ? "Create your account to get the Review Booster Kit. Your audit is saved to it." : "Create your account to unlock the full report. Your audit is saved to it.");
     if (!ok) return;
@@ -577,23 +618,43 @@
   }
   let leadKey = null;
   function askLead(key) {
-    leadKey = key; const s = C.SERVICES[key] || { title: key };
+    leadKey = key;
+    const s = key === "plan" ? { title: "Build a custom plan", why: "Choose the services you want and request a combined quote." } : C.SERVICES[key];
+    if (!s) return;
+    $("leadServices").hidden = key !== "plan";
+    for (const input of $("leadServices").querySelectorAll("input")) input.checked = false;
     $("leadTitle").textContent = s.title; $("leadSub").textContent = (s.why || "") + (s.price ? " From US$" + s.price + (s.unit || "") + "." : "");
     $("leadEmail").value = session?.email || ""; $("leadNote").value = "";
+    $("leadError").hidden = true;
     $("leadDlg").showModal();
   }
   function openContact() {
     leadKey = "Contact";
+    $("leadServices").hidden = true;
     $("leadTitle").textContent = "Contact us";
     $("leadSub").textContent = "Questions about an audit, a payment or your sign? Write to us and we reply within one business day.";
     $("leadEmail").value = session?.email || ""; $("leadNote").value = "";
+    $("leadError").hidden = true;
     $("leadDlg").showModal();
   }
   document.addEventListener("click", e => { const a = e.target.closest("[data-contact]"); if (a) { e.preventDefault(); openContact(); } });
   $("leadForm").addEventListener("submit", async e => {
     if (e.submitter && e.submitter.value === "cancel") return;
-    try { await api("lead", { id: current?.id, service: leadKey, email: $("leadEmail").value, note: $("leadNote").value }); toast(leadKey === "Contact" ? "Message sent. We will reply within one business day." : "Request sent. We will reply within one business day."); }
-    catch (x) { toast(x.message); }
+    e.preventDefault();
+    const selected = [...$("leadServices").querySelectorAll("input:checked")].map(input => input.value);
+    if (leadKey === "plan" && !selected.length) {
+      $("leadError").textContent = "Choose at least one service.";
+      $("leadError").hidden = false;
+      $("leadServices").querySelector("input").focus();
+      return;
+    }
+    const service = leadKey === "plan" ? selected.join(",") : leadKey;
+    const button = e.submitter;
+    if (button) button.disabled = true;
+    $("leadError").hidden = true;
+    try { await api("lead", { id: $("result").hidden ? undefined : current?.id, service, email: $("leadEmail").value, note: $("leadNote").value }); $("leadDlg").close(); toast(leadKey === "Contact" ? "Message sent. We will reply within one business day." : "Request sent. We will reply within one business day."); }
+    catch (x) { $("leadError").textContent = x.message; $("leadError").hidden = false; }
+    finally { if (button) button.disabled = false; }
   });
 
   /* ---------- 4. my reports ---------- */
@@ -652,38 +713,4 @@
   else if (P.get("contact")) { show("start"); openContact(); }
   else if (P.get("q")) { $("q").value = P.get("q"); analyze(P.get("q")); }
   else show("start");
-})();
-
-
-// "Made for local businesses" strip: a fresh order on every visit, two rows in opposite directions.
-(function madeStrip() {
-  const wrap = document.querySelector("#made [data-shuffle]");
-  if (!wrap) return;
-  const ic = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>";
-  const B = [
-    ["Restaurants", '<path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-2 2-2 6 0 8v10"/>'],
-    ["Cafés", '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9ZM17 11h1a3 3 0 0 1 0 6h-1M8 3v3M12 3v3"/>'],
-    ["Hair salons", '<circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.5 8.5 20 19M8.5 15.5 20 5"/>'],
-    ["Dental clinics", '<path d="M7 3c-2.5 0-4 2-4 4.5 0 3 1.5 4 2 7S6 21 8 21s2-5 4-5 2 5 4 5 2.5-3.5 3-6.5 2-4 2-7C21 5 19.5 3 17 3c-2 0-3 1-5 1S9 3 7 3Z"/>'],
-    ["Hotels", '<path d="M3 21V6l9-3 9 3v15M8 21v-4h8v4M8 9h.01M12 9h.01M16 9h.01M8 13h.01M12 13h.01M16 13h.01"/>'],
-    ["Gyms", '<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>'],
-    ["Bakeries", '<path d="M4 15c0-5 3.5-9 8-9s8 4 8 9v3H4v-3ZM9 7v5M15 7v5M12 6v6"/>'],
-    ["Auto repair", '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4 2.5-2.5Z"/>'],
-    ["Medical clinics", '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3Z"/>'],
-    ["Spas", '<path d="M12 21c-5 0-8-3-8-7 3 0 6 1.5 8 4 2-2.5 5-4 8-4 0 4-3 7-8 7ZM12 18c-2-3-2-8 0-12 2 4 2 9 0 12Z"/>'],
-    ["Real estate", '<path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/>'],
-    ["Pet care", '<circle cx="5" cy="10" r="2"/><circle cx="9" cy="5.5" r="2"/><circle cx="15" cy="5.5" r="2"/><circle cx="19" cy="10" r="2"/><path d="M12 12c-3 0-6 4-6 6.5S8 21 12 19c4 2 6 .5 6-.5 0-2.5-3-6.5-6-6.5Z"/>'],
-    ["Boutiques", '<path d="M6 7h12l1 14H5L6 7ZM9 7a3 3 0 0 1 6 0"/>'],
-    ["Law firms", '<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0L5 7ZM19 7l-3 7a3 3 0 0 0 6 0l-3-7Z"/>'],
-    ["Florists", '<circle cx="12" cy="8" r="3"/><path d="M12 5V3M15 8h2M12 11v10M7 8h2M12 16c-2-2-5-2-6 0M12 18c2-2 5-2 6 0"/>'],
-    ["Barbershops", '<path d="M8 3h8v18H8zM8 7l8 3M8 12l8 3M8 17l8 3"/>'],
-  ];
-  // Fisher-Yates shuffle so the order changes on every visit
-  for (let i = B.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [B[i], B[k]] = [B[k], B[i]]; }
-  const chip = ([name, d]) => '<li class="biz"><i>' + ic(d) + "</i><span><b>" + name + "</b><small>★★★★★</small></span></li>";
-  const half = Math.ceil(B.length / 2), a = B.slice(0, half), b = B.slice(half);
-  const rows = wrap.querySelectorAll(".row");
-  // each row is doubled so the loop is seamless; the copy is hidden from screen readers
-  rows[0].innerHTML = a.map(chip).join("") + a.map(chip).join("").replace(/<li class="biz">/g, '<li class="biz" aria-hidden="true">');
-  rows[1].innerHTML = b.map(chip).join("").repeat(2);
 })();

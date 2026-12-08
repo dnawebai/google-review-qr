@@ -229,7 +229,9 @@ const ClientReviews = (() => {
 
   /* Paid services matched to the weak areas of a report (prices in the report's currency). */
   const SERVICES = {
-    reviews: { title: "Review growth program", price: 97, unit: "/month", why: "More genuine 5-star reviews lift the rating, the local rank and conversions." },
+    removal: { title: "Fake review removal assistance", why: "Assess suspected violations, document evidence and get help reporting them. Google decides whether to remove a review." },
+    reviewguard: { title: "ReviewGuard monitoring", why: "Spot suspicious review patterns early and get guidance on how to respond." },
+    reviews: { title: "Review growth program", price: 97, unit: "/month", why: "More genuine reviews lift the rating, the local rank and conversions." },
     onpage: { title: "Local SEO fixes", price: 490, unit: " one-time", why: "Fix titles, descriptions, headings and local schema so Google matches you to nearby searches." },
     local: { title: "Google Business Profile optimization", price: 290, unit: " one-time", why: "Complete hours, categories, photos, products and posts: the profile is the first thing customers see." },
     speed: { title: "Mobile speed optimization", price: 390, unit: " one-time", why: "Faster mobile pages keep visitors who arrive from Google Maps." },
@@ -238,11 +240,13 @@ const ClientReviews = (() => {
   function offers(r) {
     const s = r.scores || {}, out = [];
     const add = (k, score) => out.push(Object.assign({ key: k, score }, SERVICES[k]));
-    if (num(r.rating) === null || (r.revenue && r.revenue.gap > 0) || (r.reviewCount || 0) < 100) add("reviews", s.reputation);
+    add("reviews", s.reputation);
     if (s.onpage == null || s.onpage < 4) add("onpage", s.onpage);
     if (s.local != null && s.local < 5) add("local", s.local);
     if (s.speed == null || s.speed < 4) add("speed", s.speed);
     if (s.service != null && s.service < 4) add("service", s.service);
+    add("removal", null);
+    add("reviewguard", null);
     return out;
   }
 
@@ -370,10 +374,10 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
     return n + " - Business Performance Audit";
   }
 
-  /* ---------- customer landing page (pre-selected 5 stars) ---------- */
-  const LANDING_SCRIPT = `"use strict";(()=>{const r=[...document.querySelectorAll('input[name="rating"]')],c=document.getElementById("chosen"),t=document.getElementById("comment"),g=document.getElementById("go"),n=document.getElementById("tip");function paint(){const s=r.find(i=>i.checked)||r[4],v=Number(s.value);r.forEach(i=>i.parentElement.classList.toggle("on",Number(i.value)<=v));c.textContent=v+" / 5 selected";}r.forEach(i=>i.addEventListener("change",paint));paint();g.addEventListener("click",e=>{const x=t.value.trim();if(!x||!navigator.clipboard)return;e.preventDefault();const go=()=>{location.href=g.href;};navigator.clipboard.writeText(x).then(()=>{n.textContent="Comment copied. Paste it on Google.";setTimeout(go,800);},go);});})();`;
+  /* ---------- customer landing page: the customer picks any rating, every rating goes to Google ---------- */
+  const LANDING_SCRIPT = `"use strict";(()=>{const r=[...document.querySelectorAll('input[name="rating"]')],c=document.getElementById("chosen"),t=document.getElementById("comment"),g=document.getElementById("go"),n=document.getElementById("tip");function paint(){const s=r.find(i=>i.checked),v=s?Number(s.value):0;r.forEach(i=>i.parentElement.classList.toggle("on",Number(i.value)<=v));c.textContent=v?v+" / 5 selected":"No stars selected yet";}r.forEach(i=>i.addEventListener("change",paint));paint();g.addEventListener("click",e=>{const x=t.value.trim();if(!x||!navigator.clipboard)return;e.preventDefault();const go=()=>{location.href=g.href;};navigator.clipboard.writeText(x).then(()=>{n.textContent="Comment copied. Paste it on Google.";setTimeout(go,800);},go);});})();`;
 
-  const LANDING_SCRIPT_HASH = "DyoUyEjd8uz3Tw8kKQ+dbvbStVmAIJ1n295Sbn+FfnQ="; /* sha256 of LANDING_SCRIPT, checked by test.cjs */
+  const LANDING_SCRIPT_HASH = "fIaKL3lbW3vmUuUgDUunHAAkl1qUrcOfDDaAzJVEkwg="; /* sha256 of LANDING_SCRIPT, checked by test.cjs */
 
   function wordmarkHTML(name, accent) {
     const words = String(name).trim().split(/\s+/);
@@ -388,7 +392,7 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
     if (c.logoSvg) logo = c.logoSvg;
     else if (c.logoDataUri && /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(c.logoDataUri)) logo = `<img class="logo" src="${c.logoDataUri}" alt="${esc(c.name)}">`;
     else logo = wordmarkHTML(c.name, accent);
-    const stars = [1, 2, 3, 4, 5].map(v => `<label class="star"><input type="radio" name="rating" value="${v}" aria-label="${v} star${v > 1 ? "s" : ""}"${v === 5 ? " checked" : ""}><span aria-hidden="true">★</span></label>`).join("");
+    const stars = [1, 2, 3, 4, 5].map(v => `<label class="star"><input type="radio" name="rating" value="${v}" aria-label="${v} star${v > 1 ? "s" : ""}"><span aria-hidden="true">★</span></label>`).join("");
     return `<!doctype html>
 <html lang="en">
 <head>
@@ -406,8 +410,8 @@ h1{margin:4px 0 14px;font-size:inherit}.logo{display:block;width:min(260px,90%);
 .wm{display:flex;flex-direction:column;align-items:center;line-height:1}.wm1{font:italic 700 clamp(40px,13vw,64px)/1.05 "Snell Roundhand","Segoe Script","Brush Script MT","Dancing Script",cursive}.wm2{font:600 clamp(34px,11vw,54px)/1.1 system-ui,sans-serif}
 .lead{font-size:18px;margin:0 0 18px}.lead strong{font-weight:700}
 fieldset{border:0;margin:0;padding:0}legend{font-weight:700;font-size:19px;margin:0 auto 6px}
-.choices{display:flex;justify-content:center;gap:clamp(0px,1.5vw,6px)}.star{position:relative;cursor:pointer}
-.star input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.star span{display:inline-block;font-size:clamp(36px,11vw,52px);line-height:1.2;color:#d5d9de;transition:color 150ms ease,transform 160ms cubic-bezier(.23,1,.32,1)}.star:active span{transform:scale(.9)}
+.choices{display:flex;justify-content:center;gap:clamp(0px,1.5vw,6px)}.star{position:relative;cursor:pointer;display:grid;place-items:center;min-width:44px;min-height:44px}
+.star input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.star span{display:inline-block;pointer-events:none;font-size:clamp(34px,10vw,48px);line-height:1.2;color:#d5d9de;transition:color 150ms ease,transform 160ms cubic-bezier(.23,1,.32,1)}.star:active span{transform:scale(.9)}
 .star.on span{color:${accent}}.star input:focus-visible+span{outline:3px solid #1967d2;border-radius:6px}
 #chosen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 label.c{display:block;text-align:left;font-weight:700;font-size:18px;margin:22px 0 8px}
@@ -416,6 +420,9 @@ textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
 .primary{display:block;margin-top:18px;background:#1967d2;border-radius:12px;padding:15px;color:#fff;font-weight:700;font-size:18px;text-decoration:none;transition:transform 160ms cubic-bezier(.23,1,.32,1)}.primary:active{transform:scale(.97)}
 .primary:focus-visible{outline:3px solid #202124;outline-offset:4px}
 .tip{font-size:13px;color:#5f6368;margin:12px 0 0}
+@media(max-width:340px){body{padding-inline:8px}main{padding-inline:8px}.choices{gap:0}}
+@media(prefers-reduced-motion:reduce){.star span,.primary{transition:none}.star:active span,.primary:active{transform:none}}
+#lovable-badge{display:none!important}
 </style>
 </head>
 <body>
@@ -423,11 +430,11 @@ textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
 <h1>${logo}</h1>
 <p class="lead"><strong>Your feedback helps ${esc(c.name)} <em>grow</em>.</strong><br>Every voice makes a difference!</p>
 <fieldset><legend>Rate your experience</legend><div class="choices">${stars}</div></fieldset>
-<p id="chosen" aria-live="polite">5 / 5 selected</p>
+<p id="chosen" aria-live="polite">No stars selected yet</p>
 <label class="c" for="comment">Optional comment</label>
 <textarea id="comment" maxlength="4000" placeholder="Write about your own experience"></textarea>
 <a id="go" class="primary" href="${esc(c.review)}" rel="noopener noreferrer">Post on Google</a>
-<p class="tip" id="tip">On Google, tap your stars and paste your comment to post.</p>
+<p class="tip" id="tip">Every rating, good or bad, goes to Google. On Google, tap your stars and paste your comment to post.</p>
 </main>
 <script>${LANDING_SCRIPT}</script>
 </body>
@@ -435,7 +442,7 @@ textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
 `;
   }
 
-  /* ---------- printable QR poster (same layout as the Aveiro Bakery sign) ---------- */
+  /* ---------- printable QR poster (same layout as the Casa Cipriani New York example sign) ---------- */
   function qrMatrix(text, qrcodeLib) {
     const lib = qrcodeLib || (typeof qrcode !== "undefined" ? qrcode : null);
     if (!lib) throw Error("QR library missing");

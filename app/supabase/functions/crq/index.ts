@@ -387,7 +387,8 @@ async function lead(req: Request, body: any) {
   const user = await userOf(req);
   const service = String(body.service || "").slice(0, 80);
   if (!service) return json({ error: "Missing service." }, 400);
-  await db.from("crq_leads").insert({ report_id: body.id || null, user_id: user?.id ?? null, email: user?.email || String(body.email || "").slice(0, 200) || null, service, note: String(body.note || "").slice(0, 1000) || null });
+  const { error } = await db.from("crq_leads").insert({ report_id: body.id || null, user_id: user?.id ?? null, email: user?.email || String(body.email || "").slice(0, 200) || null, service, note: String(body.note || "").slice(0, 1000) || null });
+  if (error) return json({ error: "Your request could not be saved. Please try again." }, 502);
   return json({ ok: true });
 }
 
