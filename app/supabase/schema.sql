@@ -55,3 +55,35 @@ alter table public.crq_alias enable row level security;
 alter table public.crq_reports enable row level security;
 alter table public.crq_leads enable row level security;
 alter table public.crq_settings enable row level security;
+
+-- Accounts: identifier-first login and rate limits (service role only).
+create table if not exists public.crq_rate (
+  key text primary key,
+  hits int not null default 0,
+  window_start timestamptz not null default now()
+);
+alter table public.crq_rate enable row level security;
+revoke all on public.crq_rate from anon, authenticated;
+
+-- true while `key` has been hit at most `max_hits` times in the last `seconds`.
+create or replace function public.crq_hit(p_key text, max_hits int, seconds int)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  insert into crq_rate as r (key, hits, window_start) values (p_key, 1, now())
+  on conflict (key) do update set
+    hits = case when r.window_start < now() - make_interval(secs => seconds) then 1 else r.hits + 1 end,
+    window_start = case when r.window_start < now() - make_interval(secs => seconds) then now() else r.window_start end
+  returning hits into n;
+  return n <= max_hits;
+end $$;
+
+create or replace function public.crq_email_exists(p_email text)
+returns boolean language sql security definer set search_path = auth, public as $$
+  select exists (select 1 from auth.users where lower(email) = lower(trim(p_email)) and deleted_at is null);
+$$;
+
+revoke all on function public.crq_hit(text, int, int) from public, anon, authenticated;
+revoke all on function public.crq_email_exists(text) from public, anon, authenticated;
+grant execute on function public.crq_hit(text, int, int) to service_role;
+grant execute on function public.crq_email_exists(text) to service_role;

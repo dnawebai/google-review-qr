@@ -401,6 +401,66 @@ async function setup(req: Request, body: any) {
   return json({ ok: true });
 }
 
+/* ---------- accounts: identifier-first login, password reset ---------- */
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
+const ipOf = (req: Request) => (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
+async function allowed(key: string, max: number, seconds: number) {
+  const { data, error } = await db.rpc("crq_hit", { p_key: key, max_hits: max, seconds });
+  return !error && data === true;
+}
+
+// Tells the login dialog whether to ask for a password or to create the account.
+async function emailStatus(req: Request, body: any) {
+  const email = String(body.email || "").trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return json({ error: "Enter a valid email address." }, 400);
+  if (!(await allowed("status:" + ipOf(req), 30, 600))) return json({ error: "Too many attempts. Please wait a few minutes." }, 429);
+  const { data, error } = await db.rpc("crq_email_exists", { p_email: email });
+  if (error) throw error;
+  return json({ exists: data === true });
+}
+
+const mailPage = (title: string, intro: string, cta: string, href: string, outro: string) => `<!doctype html><html><body style="margin:0;background:#f6f8fb;font:16px/1.5 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f1b2d">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fff;border:1px solid #e3e8ef;border-radius:16px">
+<tr><td style="padding:28px 32px 8px"><b style="font-size:18px">DNA WEB</b><br><span style="color:#52627a;font-size:13px">Client Reviews QR</span></td></tr>
+<tr><td style="padding:8px 32px 0"><h1 style="font-size:22px;margin:12px 0">${title}</h1><p style="margin:0 0 20px;color:#334155">${intro}</p>
+<a href="${href}" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;font-weight:600;border-radius:10px;padding:12px 22px">${cta}</a>
+<p style="margin:20px 0 0;color:#52627a;font-size:13px">${outro}</p>
+<p style="margin:16px 0 28px;color:#94a3b8;font-size:12px;word-break:break-all">If the button does not work, paste this link into your browser:<br>${href}</p></td></tr>
+</table><p style="color:#94a3b8;font-size:12px;margin:16px 0 0">DNA WEB · Client Reviews QR</p></td></tr></table></body></html>`;
+
+async function sendMail(to: string, subject: string, html: string, text: string) {
+  const key = await setting("resend_api_key");
+  const from = (await setting("mail_from")) || "DNA WEB <onboarding@resend.dev>";
+  if (!key) throw new Error("Email is not configured.");
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+    body: JSON.stringify({ from, to: [to], subject, html, text }),
+  });
+  if (!r.ok) throw new Error("Email provider error " + r.status + ": " + (await r.text()).slice(0, 200));
+}
+
+// Always answers the same way, so it never reveals whether an account exists.
+async function forgot(req: Request, body: any) {
+  const email = String(body.email || "").trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return json({ error: "Enter a valid email address." }, 400);
+  if (!(await allowed("forgot-ip:" + ipOf(req), 10, 3600)) || !(await allowed("forgot:" + email, 3, 3600)))
+    return json({ error: "Too many reset requests. Please try again in an hour." }, 429);
+  const { data: exists } = await db.rpc("crq_email_exists", { p_email: email });
+  if (exists === true) {
+    const { data, error } = await db.auth.admin.generateLink({ type: "recovery", email });
+    if (error || !data?.properties?.hashed_token) throw error || new Error("No recovery token");
+    const site = (await setting("site_url")) || "https://dnaweb-client-reviews-qr.vercel.app";
+    const href = site + "/#reset=" + encodeURIComponent(data.properties.hashed_token);
+    await sendMail(email, "Reset your DNA WEB password",
+      mailPage("Reset your password", "We received a request to reset the password for your DNA WEB account (" + email + "). Choose a new one with the button below.", "Choose a new password", href,
+        "This link works once and expires in 1 hour. If you did not ask for it, you can ignore this email: your password stays the same."),
+      "Reset your DNA WEB password: " + href + "\n\nThis link works once and expires in 1 hour. If you did not ask for it, ignore this email.");
+  }
+  return json({ ok: true });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
@@ -419,6 +479,8 @@ Deno.serve(async (req) => {
       case "markpaid": return await markPaid(req, body);
       case "lead": return await lead(req, body);
       case "setup": return await setup(req, body);
+      case "email_status": return await emailStatus(req, body);
+      case "forgot": return await forgot(req, body);
       case "ping": return json({ ok: true, google: !!(await setting("google_maps_api_key")), payments: !!(await setting("stripe_link_kit")) });
       default: return json({ error: "Unknown action." }, 400);
     }
