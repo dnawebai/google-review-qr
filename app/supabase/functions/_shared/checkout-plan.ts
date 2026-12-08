@@ -8,12 +8,13 @@ export async function checkoutPlan(session: {
   if (session.mode !== "payment" ||
       !["paid", "no_payment_required"].includes(session.payment_status || "")) return null;
 
-  const [report, kit] = await Promise.all([
+  const [report, kit, grow] = await Promise.all([
     setting("stripe_link_report_id"),
     setting("stripe_link_kit_id"),
+    setting("stripe_link_grow_id"),
   ]);
-  if (!session.payment_link || (report && report === kit)) return null;
+  if (!session.payment_link || (report && (report === kit || report === grow))) return null;
   if (session.payment_link === report) return "report";
-  if (session.payment_link === kit) return "kit";
+  if (session.payment_link === kit || session.payment_link === grow) return "kit";
   return null;
 }

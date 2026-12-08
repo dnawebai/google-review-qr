@@ -338,7 +338,7 @@ async function checkout(req: Request, body: any) {
   const user = await userOf(req);
   if (!user) return json({ error: "Please log in." }, 401);
   const plan = body.plan;
-  if (plan !== "report" && plan !== "kit") return json({ error: "Choose a checkout plan." }, 400);
+  if (plan !== "report" && plan !== "kit" && plan !== "grow") return json({ error: "Choose a checkout plan." }, 400);
   const [link, linkId, otherLinkId] = await Promise.all([
     setting("stripe_link_" + plan),
     setting("stripe_link_" + plan + "_id"),

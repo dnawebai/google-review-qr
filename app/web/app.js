@@ -612,7 +612,7 @@
     try {
       const r = plan === "protect"
         ? await api("checkout", { report_id: current.id }, SB + "/functions/v1/reviewguard-billing")
-        : await api("checkout", { id: current.id, plan });
+        : await api("checkout", { id: current.id, plan: plan === "kit" ? "grow" : plan });
       store.set("crq.last", current.id);
       location.href = r.url;
     } catch (x) { toast(x.message); }
