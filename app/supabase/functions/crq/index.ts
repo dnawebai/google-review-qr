@@ -345,7 +345,7 @@ async function checkout(req: Request, body: any) {
     setting(plan === "report" ? "stripe_link_kit_id" : "stripe_link_report_id"),
   ]);
   if (!link || !linkId || linkId === otherLinkId) return json({ error: "Payments are not configured yet." }, 503);
-  const { data: row } = await db.from("crq_reports").select("id,user_id").eq("id", String(body.id || "")).maybeSingle();
+  const { data: row } = await db.from("crq_reports").select("id,user_id,status,paid_at").eq("id", String(body.id || "")).maybeSingle();
   if (!row) return json({ error: "Report not found." }, 404);
   if (row.user_id && row.user_id !== user.id) return json({ error: "This report belongs to another account." }, 403);
   if (row.paid_at || row.status !== "ready") return json({ error: "This report is not available for checkout." }, 409);

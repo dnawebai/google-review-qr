@@ -20,8 +20,9 @@ const db = {
   from(table) {
     const filters = new Map();
     let patch;
+    let columns;
     return {
-      select() { return this; },
+      select(value) { columns = value; return this; },
       update(value) { patch = value; return this; },
       eq(key, value) { filters.set(key, value); return this; },
       is(key, value) { filters.set(key, value); return this; },
@@ -29,7 +30,9 @@ const db = {
         const matched = table === "crq_reports" && [...filters].every(([key, value]) => (report[key] ?? null) === value);
         if (!matched) return { data: null };
         if (patch) report = { ...report, ...patch };
-        return { data: { ...report } };
+        const data = !columns || columns === "*" ? { ...report } :
+          Object.fromEntries(columns.split(",").map(key => [key, report[key]]));
+        return { data };
       },
     };
   },
