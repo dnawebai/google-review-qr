@@ -80,7 +80,10 @@ async function parseInput(q: string): Promise<Parsed> {
 async function fromCache(p: Parsed): Promise<{ key: string; name: string; data: Raw } | null> {
   const keys: string[] = [];
   if (p.placeId) keys.push(p.placeId);
-  const aliases = [p.cid && "cid:" + p.cid, p.name && "name:" + norm(p.name), !p.url && "name:" + norm(p.text)].filter(Boolean) as string[];
+  // An exact Google id (place id or cid) must never fall back to a name match: chains share names,
+  // and a name hit would return another branch's numbers.
+  const exact = !!(p.placeId || p.cid);
+  const aliases = (exact ? [p.cid && "cid:" + p.cid] : [p.name && "name:" + norm(p.name), !p.url && "name:" + norm(p.text)]).filter(Boolean) as string[];
   if (aliases.length) {
     const { data } = await db.from("crq_alias").select("alias,place_id").in("alias", aliases);
     for (const a of aliases) { const hit = data?.find(d => d.alias === a); if (hit) keys.push(hit.place_id); }
