@@ -21,7 +21,7 @@
   }
   function show(view) {
     for (const v of ["start", "scan", "result", "mine"]) $(v).hidden = v !== view;
-    $("how").hidden = $("pricing").hidden = $("faq").hidden = view === "scan";
+    $("how").hidden = $("made").hidden = $("pricing").hidden = $("faq").hidden = view === "scan";
     if (view !== "scan") scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -651,4 +651,38 @@
   else if (P.get("contact")) { show("start"); openContact(); }
   else if (P.get("q")) { $("q").value = P.get("q"); analyze(P.get("q")); }
   else show("start");
+})();
+
+
+// "Made for local businesses" strip: a fresh order on every visit, two rows in opposite directions.
+(function madeStrip() {
+  const wrap = document.querySelector("#made [data-shuffle]");
+  if (!wrap) return;
+  const ic = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>";
+  const B = [
+    ["Restaurants", '<path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-2 2-2 6 0 8v10"/>'],
+    ["Cafés", '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9ZM17 11h1a3 3 0 0 1 0 6h-1M8 3v3M12 3v3"/>'],
+    ["Hair salons", '<circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.5 8.5 20 19M8.5 15.5 20 5"/>'],
+    ["Dental clinics", '<path d="M7 3c-2.5 0-4 2-4 4.5 0 3 1.5 4 2 7S6 21 8 21s2-5 4-5 2 5 4 5 2.5-3.5 3-6.5 2-4 2-7C21 5 19.5 3 17 3c-2 0-3 1-5 1S9 3 7 3Z"/>'],
+    ["Hotels", '<path d="M3 21V6l9-3 9 3v15M8 21v-4h8v4M8 9h.01M12 9h.01M16 9h.01M8 13h.01M12 13h.01M16 13h.01"/>'],
+    ["Gyms", '<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>'],
+    ["Bakeries", '<path d="M4 15c0-5 3.5-9 8-9s8 4 8 9v3H4v-3ZM9 7v5M15 7v5M12 6v6"/>'],
+    ["Auto repair", '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4 2.5-2.5Z"/>'],
+    ["Medical clinics", '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3Z"/>'],
+    ["Spas", '<path d="M12 21c-5 0-8-3-8-7 3 0 6 1.5 8 4 2-2.5 5-4 8-4 0 4-3 7-8 7ZM12 18c-2-3-2-8 0-12 2 4 2 9 0 12Z"/>'],
+    ["Real estate", '<path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/>'],
+    ["Pet care", '<circle cx="5" cy="10" r="2"/><circle cx="9" cy="5.5" r="2"/><circle cx="15" cy="5.5" r="2"/><circle cx="19" cy="10" r="2"/><path d="M12 12c-3 0-6 4-6 6.5S8 21 12 19c4 2 6 .5 6-.5 0-2.5-3-6.5-6-6.5Z"/>'],
+    ["Boutiques", '<path d="M6 7h12l1 14H5L6 7ZM9 7a3 3 0 0 1 6 0"/>'],
+    ["Law firms", '<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0L5 7ZM19 7l-3 7a3 3 0 0 0 6 0l-3-7Z"/>'],
+    ["Florists", '<circle cx="12" cy="8" r="3"/><path d="M12 5V3M15 8h2M12 11v10M7 8h2M12 16c-2-2-5-2-6 0M12 18c2-2 5-2 6 0"/>'],
+    ["Barbershops", '<path d="M8 3h8v18H8zM8 7l8 3M8 12l8 3M8 17l8 3"/>'],
+  ];
+  // Fisher-Yates shuffle so the order changes on every visit
+  for (let i = B.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [B[i], B[k]] = [B[k], B[i]]; }
+  const chip = ([name, d]) => '<li class="biz"><i>' + ic(d) + "</i><span><b>" + name + "</b><small>★★★★★</small></span></li>";
+  const half = Math.ceil(B.length / 2), a = B.slice(0, half), b = B.slice(half);
+  const rows = wrap.querySelectorAll(".row");
+  // each row is doubled so the loop is seamless; the copy is hidden from screen readers
+  rows[0].innerHTML = a.map(chip).join("") + a.map(chip).join("").replace(/<li class="biz">/g, '<li class="biz" aria-hidden="true">');
+  rows[1].innerHTML = b.map(chip).join("").repeat(2);
 })();

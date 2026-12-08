@@ -259,11 +259,21 @@
   const measure = (t, font) => { measureCtx.font = font; return measureCtx.measureText(t).width; };
   function clientSpec(cl) {
     const url = C.landingUrl($("base").value.trim() || C.DEFAULT_BASE, cl.brand.slug);
-    return { name: cl.facts.name, review: cl.facts.review, accent: cl.brand.accent, logoDataUri: cl.brand.logo, landingUrl: url, slug: cl.brand.slug };
+    return { name: cl.facts.name, review: cl.facts.review, accent: C.DEFAULT_ACCENT, logoDataUri: cl.brand.logo, landingUrl: url, slug: cl.brand.slug, flagSvg: flagOf(cl) };
+  }
+  // Country flag for the sign: Google's country code first, then the address. Fetched once per country.
+  const flags = {};
+  function flagOf(cl) {
+    const cc = String((cl.facts && cl.facts.country) || C.countryCode((cl.facts && cl.facts.address) || "") || "").toLowerCase();
+    if (!/^[a-z]{2}$/.test(cc)) return "";
+    if (typeof flags[cc] === "string") return flags[cc];
+    if (!flags[cc]) flags[cc] = fetch("../vendor/flags/" + cc + ".svg").then(r => (r.ok ? r.text() : "")).catch(() => "")
+      .then(t => { flags[cc] = t; if (t && current === cl) renderAssets(); return t; });
+    return "";
   }
   function renderAssets() {
     const cl = current; if (!cl || !cl.approved) return;
-    $("slug").value = cl.brand.slug; $("accent").value = cl.brand.accent;
+    $("slug").value = cl.brand.slug;
     try {
       const spec = clientSpec(cl);
       $("lurl").textContent = "QR opens: " + spec.landingUrl;
@@ -276,7 +286,6 @@
     const s = C.slugify($("slug").value);
     if (current && current.brand) { current.brand.slug = s; renderAssets(); }
   });
-  $("accent").addEventListener("input", () => { if (current && current.brand) { current.brand.accent = $("accent").value; renderAssets(); } });
   $("base").addEventListener("change", () => renderAssets());
   $("logo").addEventListener("change", () => {
     const file = $("logo").files[0]; if (!file || !current) return;

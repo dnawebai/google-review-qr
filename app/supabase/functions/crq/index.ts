@@ -482,16 +482,17 @@ const mailPage = (title: string, intro: string, cta: string, href: string, outro
 <a href="${href}" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;font-weight:600;border-radius:10px;padding:12px 22px">${cta}</a>
 <p style="margin:20px 0 0;color:#52627a;font-size:13px">${outro}</p>
 <p style="margin:16px 0 28px;color:#94a3b8;font-size:12px;word-break:break-all">If the button does not work, paste this link into your browser:<br>${href}</p></td></tr>
-</table><p style="color:#94a3b8;font-size:12px;margin:16px 0 0">DNA WEB · Client Reviews QR</p></td></tr></table></body></html>`;
+</table><p style="color:#94a3b8;font-size:12px;margin:16px 0 0">DNA WEB · Client Reviews QR · Questions? <a href="mailto:info@dnaweb.ai" style="color:#94a3b8">info@dnaweb.ai</a></p></td></tr></table></body></html>`;
 
 async function sendMail(to: string, subject: string, html: string, text: string) {
   const key = await setting("resend_api_key");
   const from = (await setting("mail_from")) || "DNA WEB <onboarding@resend.dev>";
+  const replyTo = (await setting("reply_to")) || "info@dnaweb.ai";
   if (!key) throw new Error("Email is not configured.");
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [to], subject, html, text }),
+    body: JSON.stringify({ from, to: [to], reply_to: replyTo, subject, html, text }),
   });
   if (!r.ok) throw new Error("Email provider error " + r.status + ": " + (await r.text()).slice(0, 200));
 }
