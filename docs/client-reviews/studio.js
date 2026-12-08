@@ -53,38 +53,41 @@
     const region = comp(place, "administrative_area_level_1", true), country = comp(place, "country", true);
     const facts = {
       date: today(), name: input.label || place.displayName || "Business", placeId: place.id,
-      address: (place.formattedAddress || "").replace(/,\s*(Canada|United States|USA)$/, ""),
+      address: place.formattedAddress || "",
       city: [locality, region].filter(Boolean).join(", "), country,
-      currency: country === "US" ? "USD" : country === "GB" ? "GBP" : country && !["CA"].includes(country) ? "local currency" : "CAD",
+      currency: C.placeOf(place.formattedAddress).currency,
       website, websiteHost, phone: place.nationalPhoneNumber || null, hasHours: !!place.regularOpeningHours,
       photoCount: (place.photos || []).length, rating: place.rating ?? null, reviewCount: place.userRatingCount ?? null,
       hasTakeout: place.hasTakeout ?? null, hasDelivery: place.hasDelivery ?? null, hasDineIn: place.hasDineIn ?? null,
       review: C.validReview(place.googleMapsLinks && place.googleMapsLinks.writeAReviewURI) ? place.googleMapsLinks.writeAReviewURI : (input.review || C.reviewFromPlaceId(place.id)),
       mapsUrl: place.googleMapsURI || null, categoryLabel: (place.primaryTypeDisplayName || "").toLowerCase() || null,
-      distribution: reviews.length ? dist : null, distributionApprox: false,
+      distribution: reviews.length ? dist : null, distributionApprox: false, distributionScope: "sample",
       distributionSource: reviews.length ? "Google sample: " + reviews.length + " most relevant reviews" : "No review sample returned",
-      radiusKm: 5, competitors: []
+      competitors: []
     };
     facts.distributionNote = "Google does not publish exact star counts. These shares come from the " + reviews.length + " reviews Google returns, not from all " + (facts.reviewCount || "") + " reviews.";
     status(facts.name + ": finding nearby competitors…");
-    facts.competitors = await competitors(lib, place).catch(() => []);
+    const research = await competitors(lib, place);
+    facts.competitors = research.peers;
+    facts.peerResearch = { radiusKm: research.radiusKm, status: research.status };
     return facts;
   }
   async function competitors(lib, place) {
+    const { researchLocalPeers } = await import("./local-peers.mjs");
     const { Place, SearchNearbyRankPreference } = lib;
-    const fields = ["id", "displayName", "rating", "userRatingCount"];
-    let list = [];
-    if (place.primaryType && place.location) {
-      try {
-        ({ places: list } = await Place.searchNearby({ fields, locationRestriction: { center: place.location, radius: 5000 }, includedPrimaryTypes: [place.primaryType], maxResultCount: 20, rankPreference: SearchNearbyRankPreference ? SearchNearbyRankPreference.POPULARITY : undefined }));
-      } catch { list = []; }
-    }
-    if (list.length < 3 && place.location) {
-      const q = (place.primaryTypeDisplayName || "business") + " near " + (place.formattedAddress || "");
-      ({ places: list } = await Place.searchByText({ textQuery: q, fields, maxResultCount: 20, locationBias: { center: place.location, radius: 5000 } }));
-    }
-    return list.filter(p => p.id !== place.id && p.rating != null)
-      .map(p => ({ name: p.displayName, rating: p.rating, count: p.userRatingCount || 0 }));
+    const fields = ["id", "displayName", "rating", "userRatingCount", "primaryType", "businessStatus", "location", "addressComponents"];
+    const adapt = entry => ({
+      id: entry.id, name: entry.displayName, rating: entry.rating, userRatingCount: entry.userRatingCount,
+      primaryType: entry.primaryType, businessStatus: entry.businessStatus, addressComponents: entry.addressComponents,
+      location: entry.location ? { latitude: entry.location.lat(), longitude: entry.location.lng() } : null,
+    });
+    return researchLocalPeers(adapt(place), async (_, radius, category) => {
+      const { places } = await Place.searchNearby({
+        fields, locationRestriction: { center: place.location, radius },
+        includedPrimaryTypes: [category], maxResultCount: 20, rankPreference: SearchNearbyRankPreference?.DISTANCE,
+      });
+      return places.map(adapt);
+    });
   }
   const ISSUE = { "document-title": "page title", "meta-description": "meta description", "viewport": "mobile viewport", "http-status-code": "HTTP status", "is-crawlable": "indexing blocked", "image-alt": "image alt text", "link-text": "descriptive links", "crawlable-anchors": "crawlable links", "canonical": "canonical URL", "robots-txt": "robots.txt" };
   async function pageSpeed(url, key) {
@@ -104,12 +107,11 @@
     return null;
   }
   function sources(f) {
-    const d = C.fmtDate(f.date).toLowerCase().replace(/^\d+|\b\w/g, m => m.toUpperCase());
+    const date = f.date;
     return [
-      f.rating != null ? "Google Places API, snapshot " + d : "Business data entered manually, " + d,
-      (f.distributionSource || "Review sample") + ", " + d,
-      f.lighthouse ? "Google PageSpeed Insights (Lighthouse, mobile), " + d + "; DNA WEB assessment" : "Preliminary DNA WEB assessment; PageSpeed not run",
-      "Michael Luca, HBS Working Paper 12-016, Yelp study"
+      { name: f.mapsUrl ? "Google Places API" : "Business data entered manually", date, url: f.mapsUrl },
+      { name: f.distributionSource || "Review distribution availability", date, url: f.distributionUrl || f.mapsUrl },
+      { name: f.lighthouse ? "Google PageSpeed Insights and DNA WEB" : "DNA WEB assessment", date, url: f.website },
     ];
   }
 
@@ -230,7 +232,12 @@
     }
     const dist = [5, 4, 3, 2, 1].map(s => n("d" + s) || 0);
     F.distribution = dist.some(Boolean) ? dist : null;
+    F.distributionScope = "sample";
     F.competitors = v("competitors").split(/\n/).map(l => l.split("|").map(s => s.trim())).filter(p => p[0] && p[1] && !isNaN(+p[1])).map(p => ({ name: p[0], rating: +p[1], count: +(p[2] || 0) }));
+    if (F.address !== before?.address || F.city !== before?.city ||
+      JSON.stringify(F.competitors) !== JSON.stringify((before?.competitors || []).map(({ name, rating, count }) => ({ name, rating, count })))) {
+      delete F.peerResearch;
+    }
     F.scoreOverrides = {}; C.SCORE_KEYS.forEach(([k]) => { const x = v("s_" + k); F.scoreOverrides[k] = x === "" ? null : +x; });
     F.summaryOverride = before && v("summary") !== before.summary ? v("summary") : F.summaryOverride;
     F.actionsOverride = before && v("actions") !== before.actions ? v("actions") : F.actionsOverride;
@@ -243,10 +250,17 @@
     if (cl.facts && cl.facts.placeId) cl.input = Object.assign({}, cl.input, { placeId: cl.facts.placeId });
     gather(cl);
   });
-  $("print").addEventListener("click", () => { const w = $("report").contentWindow; if (w) { C.fitOnePage(w.document); w.print(); } });
-  $("dlreport").addEventListener("click", () => { if (current && current.report) save(new Blob([C.reportDocument(current.report)], { type: "text/html" }), C.reportFileName(current.report.name) + ".html"); });
+  function exportable(cl) {
+    if (!cl?.report || C.validateReport(cl.report).status === "RED") return false;
+    return !!C.fitOnePage($("report").contentDocument);
+  }
+  $("print").addEventListener("click", () => {
+    if (exportable(current)) $("report").contentWindow.print();
+    else alert("Review the report evidence and layout before exporting.");
+  });
+  $("dlreport").addEventListener("click", () => { if (exportable(current)) save(new Blob([C.reportDocument(current.report)], { type: "text/html" }), C.reportFileName(current.report.name, current.report.date) + ".html"); });
   $("approve").addEventListener("click", () => {
-    const cl = current; if (!cl || !cl.report) return;
+    const cl = current; if (!exportable(cl)) { alert("Review the report evidence and layout before approving."); return; }
     if (!C.validReview(cl.facts.review)) { alert("Add the client's Google review link (Adjust data → Google review link) before approving."); return; }
     cl.approved = true;
     cl.brand = cl.brand || { slug: C.slugify(cl.facts.name), accent: C.DEFAULT_ACCENT, logo: null };
@@ -313,10 +327,25 @@
     });
   }
   async function pack(cl) {
+    if (C.validateReport(cl.report).status === "RED") throw Error("Review the report evidence before packaging.");
+    const frame = document.createElement("iframe");
+    frame.style.cssText = "position:fixed;left:-10000px;width:860px;height:1150px";
+    const html = C.reportDocument(cl.report);
+    try {
+      await new Promise(resolve => {
+        frame.addEventListener("load", resolve, { once: true });
+        frame.srcdoc = html;
+        document.body.append(frame);
+      });
+      await frame.contentDocument.fonts.ready;
+      if (!C.fitOnePage(frame.contentDocument)) throw Error("Review the report layout before packaging.");
+    } finally {
+      frame.remove();
+    }
     const spec = clientSpec(cl), poster = C.posterSVG(spec, { measure }), qr = C.qrSVG(spec.landingUrl);
     return {
       spec, files: {
-        [C.reportFileName(cl.report.name) + ".html"]: C.reportDocument(cl.report),
+        [C.reportFileName(cl.report.name, cl.report.date) + ".html"]: html,
         "page/index.html": C.landingHTML(spec),
         "sign.svg": poster, "sign.png": await svgToPng(poster, 2048, 3072),
         "qr.svg": qr, "qr.png": await svgToPng(qr, 1200, 1200),

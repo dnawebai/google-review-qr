@@ -35,12 +35,12 @@ const bm = C.benchmark({ name: "Aveiro Bakery", rating: 4.5, reviewCount: 816 },
 assert.equal(bm.rank, 6); assert.equal(bm.total, 7); assert.equal(bm.higher, 5);
 
 const d = C.buildReport({ date: "2026-12-04", name: "Aveiro <Bakery>", city: "Oakville, ON", rating: 4.5, reviewCount: 816, website: "https://aveirobakery.ca", phone: "1", hasHours: true, photoCount: 10, competitors: peers, lighthouse: { seo: 0.92, performance: 0.55 }, hasTakeout: true, hasDelivery: true, hasDineIn: false, sources: ["a", "b", "c", "d"] });
-assert.equal(d.scores.local, 5); assert.equal(d.scores.onpage, 4); assert.equal(d.scores.speed, 3); assert.equal(d.scores.service, 4); assert.equal(d.scores.reputation, 3);
-assert.equal(d.seoOverall, 3.8); assert.equal(d.seoLabel, "Moderate");
+assert.equal(d.scores.local, 5); assert.equal(d.scores.onpage, 4); assert.equal(d.scores.speed, 3); assert.equal(d.scores.service, null); assert.equal(d.scores.reputation, 3);
+assert.equal(d.seoOverall, 4); assert.equal(d.seoLabel, "Good");
 assert.match(d.summary, /most peers have a higher rating/);
 const html = C.reportDocument(d);
 assert(html.includes("Aveiro &lt;Bakery&gt;") && !html.includes("Aveiro <Bakery>"));
-assert(html.includes("+2.0% to +3.6%") && html.includes("+$25k to +$45k / year"));
+assert(!html.includes("+2.0% to +3.6%"));
 
 // landing page: 5 stars pre-selected, links only to Google, escapes names
 const page = C.landingHTML({ name: "Tom & Jerry's", review: "https://g.page/r/Abc123/review", accent: "#123456" });

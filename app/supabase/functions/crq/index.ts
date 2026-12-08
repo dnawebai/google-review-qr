@@ -1,6 +1,9 @@
+import { assessHomepageKeywords } from "../_shared/audit-keywords.ts";
 // DNA WEB Client Reviews QR: one edge function, many actions.
 // Deployed to the elp-ventures Supabase project with verify_jwt off; user tokens are checked here.
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { assessDigitalServices } from "../_shared/audit-services.ts";
+import { researchLocalPeers } from "../_shared/local-peers.mjs";
 import { checkoutPlan } from "../_shared/checkout-plan.ts";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
@@ -95,11 +98,12 @@ async function fromCache(p: Parsed): Promise<{ key: string; name: string; data: 
 
 /* ---------- 3. Google Places (New) ---------- */
 const PLACE_FIELDS = ["id", "displayName", "formattedAddress", "rating", "userRatingCount", "websiteUri", "nationalPhoneNumber",
-  "regularOpeningHours", "primaryType", "primaryTypeDisplayName", "location", "googleMapsUri", "businessStatus"];
+  "regularOpeningHours", "primaryType", "primaryTypeDisplayName", "location", "googleMapsUri", "businessStatus", "addressComponents"];
 
 async function places(path: string, key: string, body: unknown, fields: string[]) {
   const r = await fetch("https://places.googleapis.com/v1/" + path, {
     method: "POST",
+    signal: path === "places:searchNearby" ? AbortSignal.timeout(8000) : undefined,
     headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": fields.map(f => "places." + f).join(",") },
     body: JSON.stringify(body),
   });
@@ -123,13 +127,15 @@ async function lookupGoogle(p: Parsed, key: string) {
     found = (p.cid && list.find(x => String(x.googleMapsUri || "").includes("cid=" + p.cid))) || list[0];
   }
   if (!found) throw new Error("No Google Maps business found for that link or name.");
-  const center = found.location;
-  const nearby = found.primaryType && center
-    ? await places("places:searchNearby", key, {
-        includedPrimaryTypes: [found.primaryType], maxResultCount: 20, rankPreference: "POPULARITY",
-        locationRestriction: { circle: { center, radius: 5000 } },
-      }, ["id", "displayName", "rating", "userRatingCount"]).catch(() => [])
-    : [];
+  const peerFields = ["id", "displayName", "rating", "userRatingCount", "primaryType",
+    "businessStatus", "location", "addressComponents"];
+  const research = await researchLocalPeers({ ...found, name: found.displayName?.text }, async (center, radius, category) => {
+    const candidates = await places("places:searchNearby", key, {
+      includedPrimaryTypes: [category], maxResultCount: 20, rankPreference: "DISTANCE",
+      locationRestriction: { circle: { center, radius } },
+    }, peerFields);
+    return candidates.map(place => ({ ...place, name: place.displayName?.text }));
+  });
   const cid = (String(found.googleMapsUri || "").match(/cid=(\d+)/) || [])[1] || p.cid;
   const f = {
     title: found.displayName?.text || textQuery, place_id: found.id, address: found.formattedAddress || "",
@@ -139,9 +145,8 @@ async function lookupGoogle(p: Parsed, key: string) {
     order_online: false, unclaimed: false, cid: cid || null, maps: found.googleMapsUri || null,
     closed: found.businessStatus && found.businessStatus !== "OPERATIONAL" ? found.businessStatus : null,
   };
-  const c = nearby.filter(x => x.id !== found.id && x.rating != null)
-    .map(x => [x.displayName?.text || "", x.rating, x.userRatingCount || 0] as [string, number, number]);
-  return { f, c };
+  const c = research.peers.map(peer => [peer.name, peer.rating, peer.count] as [string, number, number]);
+  return { f: { ...f, peerResearch: { radiusKm: research.radiusKm, status: research.status } }, c };
 }
 
 /* ---------- 4. website audit (10 checks) + Google PageSpeed ---------- */
@@ -154,11 +159,13 @@ async function auditSite(website: string | null, f: Record<string, any>) {
     status = r.status; finalUrl = r.url || website;
     html = (await r.text()).slice(0, 1_500_000);
   } catch { return { onpage: null, shop: false, issues: ["website did not respond"], status: 0 }; }
+  if (status < 200 || status >= 300) return { onpage: null, shop: false, issues: ["website returned an unsuccessful status"], status };
   const lower = html.toLowerCase();
   const tag = (re: RegExp) => (html.match(re) || [])[1]?.replace(/\s+/g, " ").trim() || "";
   const title = tag(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const desc = tag(/<meta[^>]+name=["']description["'][^>]*content=["']([^"']*)["']/i) || tag(/<meta[^>]+content=["']([^"']*)["'][^>]*name=["']description["']/i);
-  const city = norm(String(f.address || "").split(",").slice(-3, -2)[0] || "");
+  const locality = String(f.address || "").split(",").slice(-3, -2)[0] || "";
+  const city = norm(locality);
   const words = norm(String(f.type || "")).split(" ").filter(w => w.length > 3 && !["store", "shop", "service", "services"].includes(w));
   const imgs = html.match(/<img\b[^>]*>/gi) || [];
   const withAlt = imgs.filter(i => /\balt=["'][^"']+["']/i.test(i)).length;
@@ -178,7 +185,12 @@ async function auditSite(website: string | null, f: Record<string, any>) {
   const passed = checks.filter(c => c[1]).length;
   const onpage = passed >= 9 ? 5 : passed >= 7 ? 4 : passed >= 4 ? 3 : passed >= 2 ? 2 : 1;
   const shop = /(add to cart|add-to-cart|\/cart|checkout|order online|shop now|book now|\/shop\b|shopify|woocommerce|squarespace-commerce)/i.test(lower);
-  return { onpage, shop, issues: checks.filter(c => !c[1]).map(c => c[0]), status };
+  const keywordAssessment = assessHomepageKeywords({
+    category: String(f.type || ""), city: locality, title, description: desc,
+    heading: tag(/<h1[^>]*>([\s\S]*?)<\/h1>/i).replace(/<[^>]*>/g, " "),
+  });
+  const serviceAssessment = assessDigitalServices(html, finalUrl, String(f.type || "") + " " + String(f.title || ""));
+  return { onpage, shop, issues: checks.filter(c => !c[1]).map(c => c[0]), status, serviceAssessment, ...keywordAssessment };
 }
 
 async function pageSpeed(website: string | null, key: string | null) {
@@ -197,7 +209,7 @@ async function pageSpeed(website: string | null, key: string | null) {
 function brandOf(name: string) { return norm(name).split(" ").slice(0, 2).join(" "); }
 function preview(name: string, raw: Raw): Raw {
   const brand = brandOf(name);
-  const c = (raw.c || []).filter(([n]) => !norm(n).includes(brand));
+  const c = (raw.c || []).filter(([n]) => raw.f.peerResearch || !norm(n).includes(brand));
   return {
     f: { ...raw.f },
     w: { ...raw.w, issues: (raw.w?.issues || []).map(() => "locked check") },
@@ -209,7 +221,7 @@ function publicReport(row: any, full: boolean) {
   return {
     id: row.id, name: row.name, status: row.status, error: row.error, slug: row.slug, accent: row.accent, logo: row.logo,
     plan: row.plan, paid: !!row.paid_at, pending: !!row.stripe_session && !row.paid_at, setup_status: row.setup_status, created_at: row.created_at, full,
-    data: raw ? (full ? { ...raw, c: (raw.c || []).filter(([n]) => !norm(n).includes(brandOf(row.name))) } : preview(row.name, raw)) : null,
+    data: raw ? (full ? { ...raw, c: (raw.c || []).filter(([n]) => raw.f.peerResearch || !norm(n).includes(brandOf(row.name))) } : preview(row.name, raw)) : null,
   };
 }
 
@@ -236,14 +248,18 @@ async function analyze(req: Request, body: any) {
   const p = await parseInput(q);
   let hit = await fromCache(p);
   let status = "ready", error: string | null = null;
-  if (!hit) {
+  if (!hit?.data?.f?.peerResearch) {
     const key = await setting("google_maps_api_key");
     if (!key) {
-      status = "queued";
-      error = "Our analysts are preparing this report. It will appear in your dashboard shortly.";
+      if (!hit) {
+        status = "queued";
+        error = "Our analysts are preparing this report. It will appear in your dashboard shortly.";
+      }
     } else {
       try {
-        const g = await lookupGoogle(p, key);
+        const cachedPlaceId = hit?.data?.f?.place_id;
+        const g = await lookupGoogle(cachedPlaceId ? { ...p, placeId: cachedPlaceId } : p, key);
+        if (cachedPlaceId && g.f.place_id !== cachedPlaceId) throw new Error("Could not verify the cached business location.");
         const [w, speed] = await Promise.all([auditSite(g.f.website, g.f), pageSpeed(g.f.website, key)]);
         const data: Raw = { f: g.f, w: { ...w, speed }, c: g.c };
         await db.from("crq_cache").upsert({ key: g.f.place_id, name: g.f.title, data, source: "google-places", fetched_at: new Date().toISOString() });
@@ -253,9 +269,12 @@ async function analyze(req: Request, body: any) {
         await db.from("crq_alias").upsert(al);
         hit = { key: g.f.place_id, name: g.f.title, data };
       } catch (e) {
-        return json({ error: (e as Error).message }, 422);
+        if (!hit) return json({ error: (e as Error).message }, 422);
       }
     }
+  }
+  if (hit?.data && !hit.data.f.peerResearch) {
+    hit = { ...hit, data: { ...hit.data, c: [], f: { ...hit.data.f, peerResearch: { radiusKm: null, status: "incomplete" } } } };
   }
   const name = hit?.name || p.name || p.text.slice(0, 80);
   const row = {

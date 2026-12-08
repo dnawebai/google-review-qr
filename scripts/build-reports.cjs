@@ -1,45 +1,80 @@
 #!/usr/bin/env node
 "use strict";
-/* Build audit reports from a collected data file (Google Maps via SerpApi + homepage audit):
-     node scripts/build-reports.cjs reports/data-YYYY-MM-DD.json
-   Writes reports/<slug>/report.html and report.pdf (reports/ is gitignored: reports are private). */
-const fs = require("node:fs"), path = require("node:path");
+
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const { createHash } = require("node:crypto");
+const { execFileSync } = require("node:child_process");
+const { chromium } = require("playwright");
+const C = require("../app/web/core.js");
+const { researchReviewDistribution } = require("./audit-review-evidence.cjs");
+
 const root = path.resolve(__dirname, "..");
-const C = require(path.join(root, "docs/client-reviews/core.js"));
 
-const file = process.argv[2];
-const date = (file.match(/(\d{4}-\d{2}-\d{2})/) || [])[1] || new Date().toISOString().slice(0, 10);
-const data = JSON.parse(fs.readFileSync(file, "utf8"));
-const pretty = C.fmtDate(date).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
-
-function facts(name, d) {
-  return C.factsFromData(name, d, { date, source: "via SerpApi" });
+function verifyPdf(pdf) {
+  const info = execFileSync("pdfinfo", ["-"], { input: pdf, encoding: "utf8" });
+  const dimensions = info.match(/^Page size:\s+([\d.]+) x ([\d.]+) pts/m);
+  if (!/^Pages:\s+1\s*$/m.test(info) || !dimensions ||
+      Math.abs(Number(dimensions[1]) - 595.28) > 1 || Math.abs(Number(dimensions[2]) - 841.89) > 1) {
+    throw Error("PDF is not exactly one A4 portrait page.");
+  }
+  const printText = execFileSync("pdftotext", ["-layout", "-", "-"], { input: pdf, encoding: "utf8" });
+  if (!printText.includes("EVIDENCE & LIMITATIONS") || !printText.includes("1/1")) {
+    throw Error("Required text is missing from the PDF.");
+  }
 }
 
-(async () => {
-  const { chromium } = require("playwright");
-  const browser = await chromium.launch();
-  const page = await browser.newPage();
-  const index = [];
-  for (const [name, d] of Object.entries(data)) {
-    const r = facts(name, d), slug = C.slugify(name), dir = path.join(root, "reports", slug);
-    fs.mkdirSync(dir, { recursive: true });
-    const html = C.reportDocument(r);
-    const base = C.reportFileName(r.name);
-    for (const old of fs.readdirSync(dir)) if (/^report\.(html|pdf|png)$|Business Performance Audit/.test(old)) fs.unlinkSync(path.join(dir, old));
-    fs.writeFileSync(path.join(dir, base + ".html"), html);
-    fs.writeFileSync(path.join(dir, "facts.json"), JSON.stringify(r, null, 2));
-    await page.setContent(html, { waitUntil: "load" });
-    await page.setViewportSize({ width: 860, height: 1120 });
-    await page.emulateMedia({ media: "print" });
-    await page.evaluate(() => document.fonts.ready);
-    const zoom = await page.evaluate(src => (0, eval)("(" + src + ")")(document), C.fitOnePage.toString());
-    await page.pdf({ path: path.join(dir, base + ".pdf"), format: "Letter", printBackground: true, margin: { top: 0, bottom: 0, left: 0, right: 0 } });
-    await page.emulateMedia({ media: "screen" });
-    await page.locator(".page").screenshot({ path: path.join(dir, base + ".png") });
-    if (zoom < 1) console.warn(`${name}: scaled to ${Math.round(zoom * 100)}% to fit one page`);
-    index.push(`${name}: ${r.rating ?? "no rating"}★ (${r.reviewCount ?? 0}) · rank ${r.benchmark.rank ?? "–"}/${r.benchmark.total} · SEO ${r.seoOverall} · uplift ${r.revenue.low}-${r.revenue.high}%`);
+async function build() {
+  const [file, directory] = process.argv.slice(2);
+  if (!file) throw Error("Usage: node scripts/build-reports.cjs <research.json> [output-directory]");
+  const output = directory ? path.resolve(directory) : path.join(root, "reports");
+  const data = JSON.parse(await fs.readFile(file, "utf8"));
+  const fallbackDate = path.basename(file).match(/\d{4}-\d{2}-\d{2}/)?.[0];
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  try {
+    const page = await browser.newPage({ viewport: { width: 860, height: 1150 }, deviceScaleFactor: 2 });
+    let failed = false;
+    for (const [name, evidence] of Object.entries(data)) {
+      try {
+        const researched = evidence.facts
+          ? await researchReviewDistribution(evidence.facts, evidence.reviewDirectoryCandidates)
+          : null;
+        const report = researched
+          ? C.buildReport(researched.facts)
+          : C.factsFromData(name, evidence, { evidenceDate: fallbackDate, source: evidence.source });
+        const quality = C.validateReport(report);
+        if (quality.status === "RED") throw Error(quality.errors.join(" "));
+        if (quality.status === "AMBER" && evidence.reviewed !== true) {
+          throw Error("Evidence review required. " + quality.limitations.join(" "));
+        }
+        const html = C.reportDocument(report);
+        await page.setContent(html, { waitUntil: "load" });
+        await page.emulateMedia({ media: "print" });
+        await page.evaluate(() => document.fonts.ready);
+        const scale = await page.evaluate(src => (0, eval)("(" + src + ")")(document), C.fitOnePage.toString());
+        if (!scale) throw Error("Report exceeds the approved A4 layout.");
+        const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+        verifyPdf(pdf);
+        const png = await page.locator(".page").screenshot();
+        const id = report.placeId || [report.name, report.address].join("|");
+        const discriminator = createHash("sha256").update(id).digest("hex").slice(0, 10);
+        const base = C.reportFileName(report.name, report.date);
+        const dir = path.join(output, C.slugify(report.name) + "-" + discriminator, report.date);
+        await fs.mkdir(dir, { recursive: true });
+        await fs.writeFile(path.join(dir, base + ".pdf"), pdf);
+        await fs.writeFile(path.join(dir, base + ".png"), png);
+        await fs.writeFile(path.join(dir, base + ".html"), html);
+        await fs.writeFile(path.join(dir, "evidence.json"), JSON.stringify({ evidence, reviewResearch: researched?.attempts, report, quality }, null, 2), { mode: 0o600 });
+        console.log(quality.status + " " + name + " " + report.date);
+      } catch (error) {
+        failed = true;
+        console.error("RED " + name + " " + error.message);
+      }
+    }
+    if (failed) process.exitCode = 1;
+  } finally {
+    await browser.close();
   }
-  await browser.close();
-  console.log(index.join("\n"));
-})().catch(e => { console.error(e); process.exit(1); });
+}
+
+build().catch(error => { console.error(error.message); process.exitCode = 1; });
