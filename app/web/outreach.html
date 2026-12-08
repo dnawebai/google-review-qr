@@ -14,7 +14,7 @@
 .ob form.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
 .ob label{display:grid;gap:4px;font-size:13px;color:var(--muted);font-weight:600}
 .ob input,.ob select,.ob textarea{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
-.ob input[type=text]{min-width:min(340px,100%)}
+.ob .wide{flex:0 1 420px}.ob .wide input{width:100%}
 .ob button{font:600 14px/1 var(--sans);border-radius:10px;padding:11px 14px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;transition:transform .12s var(--ease-out),background-color .15s}
 .ob button:active{transform:scale(.97)}
 .ob button.go{background:var(--gold);border-color:var(--gold2)}
@@ -31,9 +31,9 @@
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:12px 0;overflow:hidden}
 .card header{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-bottom:1px solid #f1ebe0}
 .card header input{margin-top:4px;width:18px;height:18px;accent-color:var(--ink)}
-.card .who{flex:1;min-width:0}
-.card .who b{display:block}
-.card .who span{color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+.card .lead{flex:1;min-width:0}
+.card .lead b{display:block}
+.card .lead span{color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
 .tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:#f3ece0;white-space:nowrap}
 .tag.approved{background:#e3f1e5;color:var(--green)}.tag.sent{background:var(--ink);color:#fff}
 .tag.failed,.tag.unsubscribed{background:#fde8e6;color:var(--red)}
@@ -64,7 +64,7 @@
 
     <h2>Find new businesses</h2>
     <form class="row" id="findForm">
-      <label>Business type and area<input type="text" id="q" placeholder="restaurants in Lower Manhattan" required></label>
+      <label class="wide">Business type and area<input type="text" id="q" placeholder="restaurants in Lower Manhattan" required></label>
       <label>How many emails to write<select id="lim"><option>3</option><option selected>6</option><option>10</option></select></label>
       <button class="go" id="findBtn">Write drafts</button>
     </form>

@@ -41,7 +41,7 @@
   function card(r) {
     const c = el("article", { className: "card" });
     const pick = el("input", { type: "checkbox", value: r.id, ariaLabel: "Select " + r.name });
-    const who = el("div", { className: "who" }, [
+    const who = el("div", { className: "lead" }, [
       el("b", { textContent: r.name }),
       el("span", { textContent: [r.email || r.phone || "", r.rating ? `${r.rating}★ · ${r.reviews} reviews` : "", r.address].filter(Boolean).join(" · ") }),
     ]);
