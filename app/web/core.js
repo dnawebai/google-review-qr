@@ -518,7 +518,15 @@ textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
     const m = qrMatrix(url, o.qrcode);
     let logo = "", lw = 364;
     if (c.logoDataUri) {
-      logo = `<image href="${c.logoDataUri}" x="330" y="28" width="364" height="220" preserveAspectRatio="xMidYMid meet"/>`;
+      // Optical sizing: every logo gets about the same visual area, so wide wordmarks and square marks weigh the same.
+      const ar = c.logoAspect > 0 ? Math.min(8, Math.max(.25, c.logoAspect)) : 364 / 220;
+      let w = Math.sqrt(52000 * ar), h = w / ar;
+      if (w > 600) { w = 600; h = w / ar; } if (h > 210) { h = 210; w = h * ar; }
+      const x = 512 - w / 2, y = 138 - h / 2;
+      lw = w;
+      logo = (c.logoLight ? `<rect x="${(x - 22).toFixed(1)}" y="${(y - 16).toFixed(1)}" width="${(w + 44).toFixed(1)}" height="${(h + 32).toFixed(1)}" rx="18" fill="${ink}"/>` : "")
+        + `<image href="${c.logoDataUri}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`;
+      if (c.logoLight) lw += 44;
     } else if (c.logoSvgInner) {
       logo = c.logoSvgInner;
     } else {

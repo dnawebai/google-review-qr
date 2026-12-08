@@ -283,7 +283,7 @@ async function report(req: Request, body: any) {
 
 async function claim(req: Request, body: any) {
   const user = await userOf(req);
-  if (!user) return json({ error: "Please sign in." }, 401);
+  if (!user) return json({ error: "Please log in." }, 401);
   const { data: row } = await db.from("crq_reports").select("id,user_id").eq("id", String(body.id || "")).maybeSingle();
   if (!row) return json({ error: "Report not found." }, 404);
   if (row.user_id && row.user_id !== user.id) return json({ error: "This report belongs to another account." }, 403);
@@ -294,9 +294,9 @@ async function claim(req: Request, body: any) {
 async function brand(req: Request, body: any) {
   const { row, user, owner } = await loadOwned(req, String(body.id || ""));
   if (!row) return json({ error: "Report not found." }, 404);
-  if (row.user_id && !owner) return json({ error: "Please sign in to the account that owns this report." }, 403);
+  if (row.user_id && !owner) return json({ error: "Please log in to the account that owns this report." }, 403);
   const patch: Record<string, unknown> = {};
-  if (typeof body.accent === "string" && /^#[0-9a-f]{6}$/i.test(body.accent)) patch.accent = body.accent;
+  // Sign colours are fixed by design; only the logo is the client's.
   if (body.logo === null) patch.logo = null;
   else if (typeof body.logo === "string") {
     if (body.logo.length > 550_000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(body.logo)) return json({ error: "Logo must be a PNG, JPG or WebP under 400 KB." }, 400);
@@ -325,7 +325,7 @@ async function page(body: any) {
 
 async function mine(req: Request, body: any) {
   const user = await userOf(req);
-  if (!user) return json({ error: "Please sign in." }, 401);
+  if (!user) return json({ error: "Please log in." }, 401);
   const admin = ((await setting("admin_emails")) || "").split(",").map(s => s.trim().toLowerCase()).includes((user.email || "").toLowerCase());
   let q = db.from("crq_reports").select("id,name,status,slug,plan,paid_at,setup_status,created_at,email,stripe_session").order("created_at", { ascending: false }).limit(100);
   if (!admin || !(body.all === true || body.all === "1")) q = q.eq("user_id", user.id);
@@ -335,7 +335,7 @@ async function mine(req: Request, body: any) {
 
 async function checkout(req: Request, body: any) {
   const user = await userOf(req);
-  if (!user) return json({ error: "Please sign in." }, 401);
+  if (!user) return json({ error: "Please log in." }, 401);
   const plan = body.plan === "report" ? "report" : "kit";
   const { data: row } = await db.from("crq_reports").select("id,user_id").eq("id", String(body.id || "")).maybeSingle();
   if (!row) return json({ error: "Report not found." }, 404);
@@ -399,6 +399,61 @@ async function setup(req: Request, body: any) {
   if (!allowed.includes(next) || (!admin && !row.paid_at)) return json({ error: "Not allowed." }, 403);
   await db.from("crq_reports").update({ setup_status: next }).eq("id", row.id);
   return json({ ok: true });
+}
+
+/* ---------- logo: find the business's own logo on its website ---------- */
+async function fetchCapped(url: string, max: number, accept: string) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (compatible; DNAWEB-Audit/1.0)", Accept: accept } });
+    if (!r.ok || !r.body) return null;
+    const reader = r.body.getReader(); const parts: Uint8Array[] = []; let n = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break; n += value.length; if (n > max) { await reader.cancel(); return null; } parts.push(value); }
+    const buf = new Uint8Array(n); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+    return { buf, type: (r.headers.get("content-type") || "").split(";")[0].trim().toLowerCase(), url: r.url };
+  } catch { return null; } finally { clearTimeout(t); }
+}
+const attr = (tag: string, name: string) => (tag.match(new RegExp("\\s" + name + "\\s*=\\s*(\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", "i")) || []).slice(2).find(Boolean) || "";
+function logoCandidates(html: string, base: string) {
+  const out: { url: string; why: string }[] = [];
+  const add = (u: string, why: string) => { try { const x = new URL(u.replace(/&amp;/g, "&"), base); if (/^https?:$/.test(x.protocol)) out.push({ url: x.href, why }); } catch { /* bad url */ } };
+  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    const l = m[1].match(/"logo"\s*:\s*(?:"([^"]+)"|\{[^}]*?"(?:url|contentUrl)"\s*:\s*"([^"]+)")/);
+    if (l) add(l[1] || l[2], "schema.org logo");
+  }
+  const header = (html.match(/<header[\s\S]*?<\/header>/i) || [""])[0];
+  for (const src of [header, html]) {
+    for (const m of src.matchAll(/<img\b[^>]*>/gi)) {
+      const tag = m[0]; const hay = (attr(tag, "class") + " " + attr(tag, "id") + " " + attr(tag, "alt") + " " + attr(tag, "src")).toLowerCase();
+      const u = attr(tag, "src") || attr(tag, "data-src") || (attr(tag, "srcset").split(",").pop() || "").trim().split(/\s+/)[0];
+      if (u && !u.startsWith("data:") && /logo/.test(hay)) { add(u, "logo image"); break; }
+    }
+  }
+  const og = html.match(/<meta[^>]+property=["']og:logo["'][^>]*>/i); if (og) add(attr(og[0], "content"), "og:logo");
+  for (const m of html.matchAll(/<link\b[^>]*rel=["'][^"']*apple-touch-icon[^"']*["'][^>]*>/gi)) { add(attr(m[0], "href"), "app icon"); break; }
+  add("/apple-touch-icon.png", "app icon");
+  const seen = new Set<string>(); return out.filter(c => !seen.has(c.url) && seen.add(c.url));
+}
+const b64 = (u8: Uint8Array) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
+
+// Returns the business's logo as a data URI for the browser to trim and fit; nothing is saved here.
+async function logoFind(req: Request, body: any) {
+  if (!(await allowed("logo:" + ipOf(req), 20, 600))) return json({ error: "Too many requests." }, 429);
+  const { data: row } = await db.from("crq_reports").select("data").eq("id", String(body.id || "")).maybeSingle();
+  const site = row?.data?.f?.website;
+  if (!site || !/^https?:\/\//i.test(site)) return json({ logo: null });
+  const doc = await fetchCapped(site, 2_000_000, "text/html");
+  if (!doc || !/html/.test(doc.type)) return json({ logo: null });
+  const html = new TextDecoder().decode(doc.buf);
+  for (const c of logoCandidates(html, doc.url).slice(0, 5)) {
+    const img = await fetchCapped(c.url, 1_500_000, "image/svg+xml,image/png,image/webp,image/jpeg,image/*");
+    if (!img) continue;
+    const svg = img.type === "image/svg+xml" || (/\.svg(\?|$)/i.test(c.url) && /<svg/i.test(new TextDecoder().decode(img.buf.subarray(0, 2000))));
+    const type = svg ? "image/svg+xml" : img.type;
+    if (!/^image\/(svg\+xml|png|jpeg|webp|gif)$/.test(type) || img.buf.length < 200) continue;
+    return json({ logo: "data:" + type + ";base64," + b64(img.buf), source: c.why, from: new URL(doc.url).hostname });
+  }
+  return json({ logo: null });
 }
 
 /* ---------- accounts: identifier-first login, password reset ---------- */
@@ -481,6 +536,7 @@ Deno.serve(async (req) => {
       case "setup": return await setup(req, body);
       case "email_status": return await emailStatus(req, body);
       case "forgot": return await forgot(req, body);
+      case "logo_find": return await logoFind(req, body);
       case "ping": return json({ ok: true, google: !!(await setting("google_maps_api_key")), payments: !!(await setting("stripe_link_kit")) });
       default: return json({ error: "Unknown action." }, 400);
     }

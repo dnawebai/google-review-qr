@@ -7,7 +7,16 @@
 <meta name="description" content="Paste your Google Maps link and get a free business performance audit: Google rating, local competitors, website SEO, mobile speed and the revenue you could gain. Then get a branded QR sign that brings you more 5-star reviews.">
 <meta property="og:title" content="How does your business perform on Google? Free audit in 30 seconds.">
 <meta property="og:description" content="Rating, competitors, SEO, mobile speed and your revenue opportunity, plus a QR sign that grows your Google reviews.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://dnaweb-client-reviews-qr.vercel.app/">
+<meta property="og:site_name" content="DNA WEB">
+<meta property="og:image" content="https://dnaweb-client-reviews-qr.vercel.app/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://dnaweb-client-reviews-qr.vercel.app/">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#0f1b2d">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"DNA WEB","url":"https://dnaweb-client-reviews-qr.vercel.app/","logo":"https://dnaweb-client-reviews-qr.vercel.app/og.jpg"},{"@type":"Service","name":"Client Reviews QR","provider":{"@type":"Organization","name":"DNA WEB"},"description":"Free Google business performance audit and a branded QR sign that helps local businesses get more 5-star Google reviews.","offers":[{"@type":"Offer","name":"Full report","price":"49","priceCurrency":"USD"},{"@type":"Offer","name":"Review Booster Kit","price":"197","priceCurrency":"USD"}]}]}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%232563eb'/%3E%3Ctext x='32' y='43' font-size='32' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'%3E%E2%98%85%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/app.css">
 </head>
@@ -20,8 +29,20 @@
   <nav>
     <a href="#how">How it works</a>
     <a href="#pricing">Pricing</a>
-    <button class="link" id="navMine" hidden>My reports</button>
-    <button class="btn ghost sm" id="navAuth">Sign in</button>
+    <span class="nav-out" id="navOut">
+      <button class="btn ghost sm" id="navLogin">Log in</button>
+      <button class="btn primary sm" id="navSignup">Sign up</button>
+    </span>
+    <span class="nav-in" id="navIn" hidden>
+      <button class="link" id="navMine">My reports</button>
+      <button class="avatar" id="navAccount" aria-haspopup="menu" aria-expanded="false" aria-controls="acctMenu"><span id="navInitial" aria-hidden="true">?</span><span class="sr">Account menu</span></button>
+      <div class="menu" id="acctMenu" role="menu" hidden>
+        <p class="menu-who"><small>Signed in as</small><b id="navEmail"></b></p>
+        <button role="menuitem" id="menuMine">My reports</button>
+        <button role="menuitem" id="menuReset">Change password</button>
+        <button role="menuitem" id="menuLogout" class="danger">Log out</button>
+      </div>
+    </span>
   </nav>
 </header>
 
@@ -114,11 +135,18 @@
       <div class="qrgrid">
         <div class="poster"><img id="posterImg" alt="QR sign preview"><div class="wm" id="posterWm">PREVIEW</div></div>
         <div class="qrside">
-          <label class="lbl">Brand colour <input type="color" id="accent" value="#E8B10A"></label>
-          <label class="lbl">Logo (PNG, JPG or WebP)
-            <input type="file" id="logo" accept="image/png,image/jpeg,image/webp">
-          </label>
-          <button class="link" id="logoClear" hidden>Remove logo</button>
+          <div class="logobox">
+            <div class="logo-prev" id="logoPrev" aria-hidden="true"><img id="logoPrevImg" alt="" hidden><span id="logoPrevNone">Logo</span></div>
+            <div class="logo-copy">
+              <h3>Your logo</h3>
+              <p class="note" id="logoNote" aria-live="polite">Upload your logo: PNG, JPG, WebP or SVG. We trim the empty edges and fit it to the sign.</p>
+              <div class="row gap wrap">
+                <label class="btn ghost sm" for="logo" id="logoPick">Upload logo</label>
+                <button class="link sm" id="logoClear" hidden>Remove</button>
+              </div>
+              <input type="file" id="logo" class="sr" accept="image/png,image/jpeg,image/webp,image/svg+xml">
+            </div>
+          </div>
           <div class="test" id="qrTest" aria-live="polite">
             <h3>Automatic QR test</h3>
             <ul id="testList"></ul>
@@ -161,14 +189,20 @@
   <h2>From Google Maps link to more 5-star reviews</h2>
   <div class="how3">
     <div><b>1</b><h3>Free audit</h3><p>Paste your Maps link. We read your Google listing, benchmark up to 20 nearby competitors, run 10 website SEO checks and Google's mobile speed test.</p></div>
-    <div><b>2</b><h3>Your branded QR sign</h3><p>Upload your logo and colour. The QR opens your own page with 5 stars pre-selected and a one-tap “Post on Google” button. We test every code automatically.</p></div>
+    <div><b>2</b><h3>Your branded QR sign</h3><p>Your logo goes on a print-ready sign, found on your website or uploaded by you. The QR opens your own page with 5 stars pre-selected and a one-tap “Post on Google” button. We test every code automatically.</p></div>
     <div><b>3</b><h3>We set up Google for you</h3><p>With the Kit, our team configures your Google Business Profile by hand: categories, hours, photos, products and the review link. That is the only manual step; we tell you exactly what we need.</p></div>
   </div>
 </section>
 
 <section id="pricing" class="band alt">
   <h2>Simple pricing, one-time</h2>
-  <p class="sub center">Prices in US dollars. Secure checkout by Stripe.</p>
+  <p class="sub center">Prices in US dollars. One-time payments, no subscription.</p>
+  <ul class="trust" aria-label="Why businesses trust us">
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3z"/></svg>Secure checkout by Stripe</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>14-day money-back guarantee</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/></svg>Google setup within 48 hours</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg>Every QR code tested before print</li>
+  </ul>
   <div class="prices">
     <div class="price">
       <h3>Free audit</h3><p class="amt">US$0</p>
@@ -188,23 +222,47 @@
     </div>
   </div>
 </section>
+
+<section id="faq" class="band">
+  <h2>Questions, answered</h2>
+  <div class="faq">
+    <details><summary>Is the audit really free?</summary><p>Yes. The audit, the QR sign preview and the automatic QR test are free, with no credit card. You only pay if you want the full report or the Review Booster Kit.</p></details>
+    <details><summary>Where does the data come from?</summary><p>From public sources: your Google Business listing and nearby competitors (Google Places), your website's homepage, and Google's own PageSpeed test. Revenue figures are illustrative scenarios based on published research, not forecasts.</p></details>
+    <details><summary>Do you post reviews for my customers?</summary><p>Never. The QR opens a page with 5 stars pre-selected and a button to Google's own review form. Your customers choose their rating and write their review on Google themselves, as Google's policies require.</p></details>
+    <details><summary>What do you need from me for the Google setup?</summary><p>After payment we email you a manager address to add to your Google Business Profile, and a short list of what we need (photos, hours, services). That is the only manual step; we do the rest within 48 hours.</p></details>
+    <details><summary>Can I use my own logo?</summary><p>Yes. We look for your logo on your website and put it on the sign automatically. You can upload a different one at any time: PNG, JPG, WebP or SVG. We trim and fit it; your logo's colours are never changed.</p></details>
+    <details><summary>What if I am not happy?</summary><p>Write to us within 14 days and we refund you in full, as long as the Google setup has not started yet. See our <a href="/refunds">refund policy</a>.</p></details>
+  </div>
+</section>
 </main>
 
 <footer class="foot">
-  <p><b>DNA WEB</b> · Evidence first, pressure never. · Reports use public Google data, a homepage audit and Google PageSpeed; revenue figures are illustrative scenarios, not forecasts.</p>
-  <p>We never post reviews for you: customers choose their own rating on Google.</p>
+  <div class="foot-grid">
+    <div class="foot-brand"><b>DNA WEB</b><p>Client Reviews QR helps local businesses earn more genuine 5-star Google reviews. Evidence first, pressure never.</p></div>
+    <nav aria-label="Product"><h3>Product</h3><a href="/#start">Free audit</a><a href="/#how">How it works</a><a href="/#pricing">Pricing</a><a href="/#faq">FAQ</a></nav>
+    <nav aria-label="Company"><h3>Company</h3><a href="/?contact=1" data-contact>Contact us</a><a href="/?mine=1">My reports</a></nav>
+    <nav aria-label="Legal"><h3>Legal</h3><a href="/terms">Terms of service</a><a href="/privacy">Privacy policy</a><a href="/refunds">Refund policy</a></nav>
+  </div>
+  <p class="foot-fine">© 2026 DNA WEB. Reports use public Google data, a homepage audit and Google PageSpeed; revenue figures are illustrative scenarios, not forecasts. We never post reviews for you: customers choose their own rating on Google. Google and Google Maps are trademarks of Google LLC; this service is not affiliated with Google.</p>
 </footer>
 
-<!-- Auth dialog -->
-<dialog id="auth">
-  <form method="dialog" id="authForm">
-    <h2 id="authTitle">Create your account</h2>
-    <p class="sub" id="authSub">Save your report and continue to secure checkout.</p>
-    <label class="lbl">Email <input type="email" id="authEmail" required autocomplete="email"></label>
-    <label class="lbl">Password <input type="password" id="authPass" required minlength="8" autocomplete="new-password"></label>
+<!-- Account dialog: email first, then log in, sign up, forgot or reset -->
+<dialog id="auth" aria-labelledby="authTitle">
+  <button class="x" id="authClose" type="button" aria-label="Close">&times;</button>
+  <form id="authForm" novalidate>
+    <h2 id="authTitle">Log in</h2>
+    <p class="sub" id="authSub">Welcome back. Enter your email to continue.</p>
+    <div class="who" id="authWho" hidden><span id="authWhoEmail"></span> <button type="button" class="link" id="authChange">Change</button></div>
+    <label class="lbl" id="authEmailWrap">Email <input type="email" id="authEmail" name="email" autocomplete="username" inputmode="email" spellcheck="false" required></label>
+    <label class="lbl" id="authPassWrap" hidden><span class="lbl-row"><span id="authPassLabel">Password</span><button type="button" class="link sm" id="authForgot">Forgot password?</button></span>
+      <span class="pw"><input type="password" id="authPass" name="password" minlength="8" autocomplete="current-password"><button type="button" class="pw-eye" id="authEye" aria-label="Show password" aria-pressed="false">Show</button></span>
+      <small class="hint" id="authHint" hidden>At least 8 characters.</small></label>
+    <label class="lbl" id="authPass2Wrap" hidden>Confirm new password <input type="password" id="authPass2" minlength="8" autocomplete="new-password"></label>
     <p class="err" id="authErr" role="alert" hidden></p>
-    <div class="row gap"><button class="btn primary" id="authGo" value="go">Create account</button><button class="btn ghost" value="cancel" formnovalidate>Cancel</button></div>
-    <p class="note">Already have an account? <button type="button" class="link" id="authSwap">Sign in</button></p>
+    <p class="ok-msg" id="authOk" role="status" hidden></p>
+    <button class="btn primary block" id="authGo" type="submit">Continue</button>
+    <p class="legal" id="authLegal" hidden>By creating an account you agree to our <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy Policy</a>.</p>
+    <p class="note center" id="authAlt"><span id="authAltText">New to DNA WEB?</span> <button type="button" class="link" id="authAltBtn">Create an account</button></p>
   </form>
 </dialog>
 
