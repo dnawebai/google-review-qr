@@ -28,7 +28,7 @@ const ClientReviews = (() => {
     return typeof id === "string" && /^[A-Za-z0-9_-]{5,256}$/.test(id) ? "https://search.google.com/local/writereview?placeid=" + id : null;
   }
   function slugify(name) {
-    return String(name || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    return String(name || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
       .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "client";
   }
   function validSlug(s) { return typeof s === "string" && /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/.test(s); }
@@ -460,9 +460,40 @@ textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
     const m = qrMatrix(text, qrcodeLib), n = m.length + 8;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${n * 10}" height="${n * 10}" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><rect width="${n}" height="${n}" fill="#fff"/><path fill="#000" d="${qrPath(m, 4, 4, m.length)}"/></svg>`;
   }
-  const MAPLE = [[0, -1], [.13, -.76], [.27, -.84], [.21, -.38], [.46, -.62], [.52, -.49], [.74, -.55], [.66, -.3], [.78, -.24], [.46, .06], [.53, .23], [.06, .16], [.07, .62], [-.07, .62], [-.06, .16], [-.53, .23], [-.46, .06], [-.78, -.24], [-.66, -.3], [-.74, -.55], [-.52, -.49], [-.46, -.62], [-.21, -.38], [-.27, -.84], [-.13, -.76]];
   function star5(cx, cy, r) { const p = []; for (let i = 0; i < 10; i++) { const a = Math.PI / 5 * i - Math.PI / 2, d = i % 2 ? r * .45 : r; p.push((cx + d * Math.cos(a)).toFixed(1) + " " + (cy + d * Math.sin(a)).toFixed(1)); } return "M" + p.join("L") + "Z"; }
-  function maple(cx, cy, s) { return "M" + MAPLE.map(([x, y]) => (cx + x * s).toFixed(1) + " " + (cy + y * s).toFixed(1)).join("L") + "Z"; }
+  /* ISO 3166 code ("US", "CA", "BR") from the last part of a Google formatted address.
+     Google writes the country in English ("USA", "Canada", "Brazil"); local spellings are covered too. */
+  const COUNTRY_ALIAS = { usa: "US", "united states of america": "US", "u.s.a.": "US", uk: "GB", "great britain": "GB", england: "GB", scotland: "GB", wales: "GB", "northern ireland": "GB", uae: "AE", brasil: "BR", espana: "ES", mexico: "MX", deutschland: "DE", italia: "IT", nederland: "NL", belgique: "BE", belgie: "BE", schweiz: "CH", suisse: "CH", svizzera: "CH", osterreich: "AT", sverige: "SE", norge: "NO", danmark: "DK", suomi: "FI", polska: "PL", ellada: "GR", turkiye: "TR", "south korea": "KR", "korea": "KR", "czechia": "CZ", "czech republic": "CZ", "hong kong": "HK", "ivory coast": "CI", "cote d'ivoire": "CI", russia: "RU", vietnam: "VN", "viet nam": "VN" };
+  let regionNames = null;
+  const fold = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  function countryCode(address) {
+    const parts = String(address || "").split(",").map(s => s.trim()).filter(Boolean);
+    const tail = String(parts[parts.length - 1] || "").split(/\s+-\s+/);
+    if (parts.length < 2 && tail.length < 2) return null;
+    const last = tail[tail.length - 1].replace(/^\d[\d -]*\s+|\s+\d[\d -]*$/g, "");
+    const key = fold(last);
+    if (COUNTRY_ALIAS[key]) return COUNTRY_ALIAS[key];
+    if (!regionNames && typeof Intl !== "undefined" && Intl.DisplayNames) {
+      regionNames = {};
+      const dn = new Intl.DisplayNames(["en"], { type: "region" });
+      for (let a = 65; a < 91; a++) for (let b = 65; b < 91; b++) {
+        const code = String.fromCharCode(a, b);
+        try { const n = dn.of(code); if (n && n !== code) regionNames[fold(n)] = code; } catch (e) { /* not a region */ }
+      }
+    }
+    return (regionNames && regionNames[key]) || null;
+  }
+  /* A vendored flag SVG (flag-icons, MIT) nested into the poster at (x, y), w x h, with a hairline frame. */
+  function flagMark(svgText, cx, cy, w, h) {
+    const m = String(svgText || "").match(/^\s*<svg\b([^>]*)>([\s\S]*)<\/svg>\s*$/);
+    if (!m || /<script|<foreignObject|\son\w+\s*=|href\s*=\s*["']\s*(?:https?|javascript):/i.test(svgText)) return "";
+    let attrs = m[1].replace(/\s(?:id|width|height|x|y|preserveAspectRatio)="[^"]*"/g, "");
+    if (!/viewBox=/.test(attrs)) attrs += ' viewBox="0 0 640 480"';
+    const x = cx - w / 2, y = cy - h / 2;
+    return `<clipPath id="crq-flag-clip"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5"/></clipPath>`
+      + `<g clip-path="url(#crq-flag-clip)"><svg x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"${attrs}>${m[2]}</svg></g>`
+      + `<rect x="${x + .5}" y="${y + .5}" width="${w - 1}" height="${h - 1}" rx="5" fill="none" stroke="rgba(0,0,0,.14)"/>`;
+  }
   function arc(cx, cy, r, a1, a2) {
     const p = a => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)].map(v => v.toFixed(2)).join(" ");
     return `M${p(a1)}A${r} ${r} 0 ${a2 - a1 > 180 ? 1 : 0} 1 ${p(a2)}`;
@@ -513,7 +544,7 @@ ${logo}
 ${lines}
 <text x="512" y="308" text-anchor="middle" fill="${ink}" font-family="${sans}" font-weight="800" font-size="${hs}" letter-spacing="-0.5">${esc(head)}</text>
 <path d="M245 382H455M569 382H779" stroke="${accent}" stroke-width="3"/>
-<path d="${star5(512, 384, 30)}" fill="#FBBC05"/>
+${(c.flagSvg && flagMark(c.flagSvg, 512, 382, 72, 54)) || `<path d="${star5(512, 384, 30)}" fill="#FBBC05"/>`}
 <rect x="268" y="468" width="490" height="490" fill="#fff"/>
 <path fill="#000" d="${qrPath(m, 284, 484, 458)}"/>
 <circle cx="308" cy="1090" r="60" fill="#FCE9D8"/>
@@ -533,6 +564,6 @@ ${googleG(718, 1090)}
 </svg>`;
   }
 
-  return { DEFAULT_BASE, DEFAULT_ACCENT, SCORE_KEYS, LANDING_SCRIPT, LANDING_SCRIPT_HASH, REPORT_CSS, esc, validReview, reviewFromPlaceId, slugify, validSlug, validColor, landingUrl, parseInput, median, benchmark, scoreLocal, scoreLighthouse, scoreService, scoreReputation, overall, overallLabel, revenue, summary, actions, buildReport, reportBody, reportDocument, fitOnePage, reportFileName, placeOf, factsFromData, offers, SERVICES, landingHTML, qrMatrix, qrSVG, posterSVG, fmtDate };
+  return { DEFAULT_BASE, DEFAULT_ACCENT, SCORE_KEYS, LANDING_SCRIPT, LANDING_SCRIPT_HASH, REPORT_CSS, esc, validReview, reviewFromPlaceId, slugify, validSlug, validColor, landingUrl, parseInput, median, benchmark, scoreLocal, scoreLighthouse, scoreService, scoreReputation, overall, overallLabel, revenue, summary, actions, buildReport, reportBody, reportDocument, fitOnePage, reportFileName, placeOf, countryCode, factsFromData, offers, SERVICES, landingHTML, qrMatrix, qrSVG, posterSVG, fmtDate };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = ClientReviews;

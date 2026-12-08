@@ -271,8 +271,16 @@
   /* ---------- QR sign + automatic test ---------- */
   const landingUrl = () => location.origin + "/r/" + current.slug;
   let posterSvg = "";
+  const flagCache = {};
+  function flagFor(address) {
+    const cc = C.countryCode(address);
+    if (!cc) return Promise.resolve("");
+    const k = cc.toLowerCase();
+    return flagCache[k] || (flagCache[k] = fetch("/vendor/flags/" + k + ".svg").then(r => r.ok ? r.text() : "").catch(() => ""));
+  }
   async function renderPoster() {
-    posterSvg = C.posterSVG({ name: model.name, accent: brand.accent, landingUrl: landingUrl(), logoDataUri: brand.logo }, { qrcode: window.qrcode });
+    const flagSvg = await flagFor(model.address);
+    posterSvg = C.posterSVG({ name: model.name, accent: brand.accent, landingUrl: landingUrl(), logoDataUri: brand.logo, flagSvg }, { qrcode: window.qrcode });
     $("posterImg").src = URL.createObjectURL(new Blob([posterSvg], { type: "image/svg+xml" }));
   }
   function svgToCanvas(svg, scale) {
