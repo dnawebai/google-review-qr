@@ -232,9 +232,9 @@
   addEventListener("hashchange", checkResetLink);
 
   /* ---------- API ---------- */
-  async function api(action, payload) {
+  async function api(action, payload, endpoint = FN) {
     const t = await token();
-    const r = await fetch(FN, {
+    const r = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: KEY, ...(t ? { Authorization: "Bearer " + t } : {}) },
       body: JSON.stringify({ action, ...payload }),
@@ -605,12 +605,14 @@
   });
   async function buy(plan, btn) {
     if ($("result").hidden || !current || !model) { show("start"); $("q").focus(); return toast("Start with your free audit: paste your Google Maps link."); }
-    if (current.full) return toast("This report is already unlocked.");
-    const ok = await needLogin(plan === "kit" ? "Create your account to get the Review Booster Kit. Your audit is saved to it." : "Create your account to unlock the full report. Your audit is saved to it.");
+    if (current.full && plan !== "protect") return toast("This report is already unlocked.");
+    const ok = await needLogin(plan === "protect" ? "Sign in to manage Protect for this business." : plan === "kit" ? "Create your account to get the Review Booster Kit. Your audit is saved to it." : "Create your account to unlock the full report. Your audit is saved to it.");
     if (!ok) return;
     if (btn) btn.disabled = true;
     try {
-      const r = await api("checkout", { id: current.id, plan });
+      const r = plan === "protect"
+        ? await api("checkout", { report_id: current.id }, SB + "/functions/v1/reviewguard-billing")
+        : await api("checkout", { id: current.id, plan });
       store.set("crq.last", current.id);
       location.href = r.url;
     } catch (x) { toast(x.message); }
@@ -708,6 +710,16 @@
 
   const P = new URLSearchParams(location.search);
   if (P.get("paid")) afterPayment(P.get("paid"));
+  else if (P.get("r") && P.get("protect") === "returned") {
+    const id = P.get("r");
+    load(id).then(async loaded => {
+      if (!loaded || !await needLogin("Sign in to view your Protect subscription.")) return;
+      try {
+        const state = await api("status", { report_id: id }, SB + "/functions/v1/reviewguard-billing");
+        toast(state.active ? "Protect is active for this business." : "Protect activation is pending.");
+      } catch (error) { toast(error.message); }
+    });
+  }
   else if (P.get("r")) load(P.get("r"));
   else if (P.get("mine")) openMine();
   else if (P.get("contact")) { show("start"); openContact(); }

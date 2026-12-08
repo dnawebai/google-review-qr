@@ -77,6 +77,14 @@ async function checkout(stripe: Stripe, row: Account) {
 async function webhook(req: Request) {
   const signature = req.headers.get("stripe-signature");
   if (!signature) return reply(400, { error: "Signature required." });
+  if (!Deno.env.get("REVIEWGUARD_STRIPE_RESTRICTED_KEY")?.startsWith("rk_live_") ||
+      !Deno.env.get("REVIEWGUARD_STRIPE_WEBHOOK_SECRET")?.startsWith("whsec_")) {
+    console.error("Protect webhook configuration", {
+      liveKeyConfigured: Deno.env.get("REVIEWGUARD_STRIPE_RESTRICTED_KEY")?.startsWith("rk_live_") === true,
+      signingSecretConfigured: Deno.env.get("REVIEWGUARD_STRIPE_WEBHOOK_SECRET")?.startsWith("whsec_") === true,
+    });
+    throw new Error("Webhook configuration incomplete");
+  }
   const stripe = stripeClient();
   const signingSecret = required("REVIEWGUARD_STRIPE_WEBHOOK_SECRET");
   let event: Stripe.Event;
