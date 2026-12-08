@@ -102,8 +102,8 @@
   }
 
   /* ---------- 1. start ---------- */
-  const EXAMPLE = "https://www.google.com/maps/place/aveiro+bakery/data=!4m2!3m1!1s0x882b5d4e785963e1:0x46151413ce6c8b95";
-  $("tryAveiro").onclick = () => { $("q").value = EXAMPLE; $("go").requestSubmit(); };
+  const EXAMPLE = "https://www.google.com/maps/place/Casa+Cipriani+New+York/@40.7010955,-74.0118779,17z/data=!3m1!4b1!4m6!3m5!1s0x89c25a14a047d5d1:0x1723e16babcfba81!8m2!3d40.7010955!4d-74.0118779";
+  $("tryExample").onclick = () => { $("q").value = EXAMPLE; $("go").requestSubmit(); };
   $("go").addEventListener("submit", e => { e.preventDefault(); analyze($("q").value); });
   $("newAudit").onclick = () => { history.pushState(null, "", "/"); show("start"); $("q").focus(); };
 
