@@ -182,7 +182,7 @@ const ClientReviews = (() => {
     const country = parts.length > 1 ? parts[parts.length - 1] : "";
     const i = parts.findIndex(p => /^[A-Z]{2}(\s+[A-Z0-9][A-Z0-9 -]{2,9})?$/.test(p));
     const city = i > 0 ? parts[i - 1] + ", " + parts[i].slice(0, 2) : parts.length > 2 ? parts[parts.length - 2] : "";
-    return { city, currency: /canada/i.test(country) ? "CAD" : /united states|usa/i.test(country) ? "USD" : "CAD", short: parts.filter(p => !/^(canada|usa|united states)$/i.test(p)).join(", ") };
+    return { city, currency: "USD", short: parts.filter(p => !/^(canada|usa|united states)$/i.test(p)).join(", ") };
   }
 
   /* Raw collected data { f: listing, w: website audit, c: [[name, rating, count]] } -> report model.
@@ -340,7 +340,7 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
 <div class="seo"><div>${seoRows}</div><div class="vr"></div><div><div style="color:#2563eb;font-weight:700;margin-top:6px">Priority actions</div><p style="margin:4px 0"${edit}>${esc(d.actions)}</p>
 <p class="note">${esc(d.seoNote || "Backlinks and organic traffic not tested. Score is a preliminary public-facing assessment.")}</p></div></div></div>
 <div class="box rev"><h2><span>04</span>Revenue opportunity at ${rev.target.toFixed(1)} stars</h2>${revenueBlock}</div>
-<div class="ev"><h3>EVIDENCE &amp; LIMITATIONS</h3><p>${num(d.rating) === null ? "No revenue scenario: the business has no Google rating yet." : "Scenario only: " + rev.gap.toFixed(1) + " stars"}${num(d.rating) === null ? "" : " × 5–9% per star (historical Yelp restaurant research). Not a Google-specific forecast."} Actual ${esc(d.categoryLabel || "business")} revenue is unknown; all figures in ${esc(d.currency || "CAD")}.</p>
+<div class="ev"><h3>EVIDENCE &amp; LIMITATIONS</h3><p>${num(d.rating) === null ? "No revenue scenario: the business has no Google rating yet." : "Scenario only: " + rev.gap.toFixed(1) + " stars"}${num(d.rating) === null ? "" : " × 5–9% per star (historical Yelp restaurant research). Not a Google-specific forecast."} Actual ${esc(d.categoryLabel || "business")} revenue is unknown; all figures in ${esc(d.currency || "USD")}.</p>
 <div class="src">${srcHtml}</div></div>
 <footer><div><b>DNA WEB</b> / dnaweb.ai</div><div>Evidence first, pressure never. · 1/1</div></footer>
 </div>`;

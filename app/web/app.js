@@ -252,7 +252,7 @@
     const list = C.offers(model);
     if (!list.length) list.push(Object.assign({ key: "reviews" }, C.SERVICES.reviews));
     $("offers").innerHTML = list.map(o => `<div class="offer"><span class="score ${o.score == null ? "" : o.score >= 4 ? "green" : o.score >= 3 ? "amber" : "red"}">${o.score == null ? "Not measured" : "Score " + o.score + "/5"}</span>
-      <h3>${esc(o.title)}</h3><p>${esc(o.why)}</p><div class="pr">CA$${o.price}<small>${esc(o.unit)}</small></div>
+      <h3>${esc(o.title)}</h3><p>${esc(o.why)}</p><div class="pr">US$${o.price}<small>${esc(o.unit)}</small></div>
       <button class="btn ghost sm" data-lead="${esc(o.key)}">Request</button></div>`).join("");
   }
   function paintSetup() {
@@ -361,7 +361,7 @@
   let leadKey = null;
   function askLead(key) {
     leadKey = key; const s = C.SERVICES[key] || { title: key };
-    $("leadTitle").textContent = s.title; $("leadSub").textContent = (s.why || "") + (s.price ? " From CA$" + s.price + (s.unit || "") + "." : "");
+    $("leadTitle").textContent = s.title; $("leadSub").textContent = (s.why || "") + (s.price ? " From US$" + s.price + (s.unit || "") + "." : "");
     $("leadEmail").value = session?.email || ""; $("leadNote").value = "";
     $("leadDlg").showModal();
   }
