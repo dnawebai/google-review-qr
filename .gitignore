@@ -3,3 +3,6 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 reports/
+
+# Restored from skills-lock.json with npx skills install
+.agents/skills/
