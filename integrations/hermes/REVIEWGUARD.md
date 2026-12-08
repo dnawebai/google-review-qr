@@ -1,0 +1,17 @@
+# DNA WEB ReviewGuard pilot
+
+This draft implements an optional, local-only comment advisory for the three Aveiro routes and the reusable client-page generator. The rating is initially unselected. Every rating has the same direct Google link, which remains usable even with JavaScript disabled or a warning present. Copying is a separate, optional action; comments are never transmitted by the page. The narrow rules detect possible links, email addresses and North American phone numbers. They do not classify truth, threats, fake accounts, sentiment or all Google violations. No external AI model is configured for the page. Existing non-Aveiro generated pages need separate regeneration and regression testing before rollout.
+
+## Optional identity service — next integration
+
+The static Pages host cannot read the active Google Maps account or call a Google review submission API. An optional server-hosted Google Sign-In integration can verify an ID token's signature, issuer, audience, expiry and a single-use session nonce through Google's supported SDK. Use a tenant-scoped HMAC of the stable subject, minimal data retention, explicit consent, and no public storage. Verify purchase only with an optional signed receipt token supplied by the merchant POS; use atomic redemption and short expiry in the private backend. A verified account or receipt is not proof of a truthful review; unverified is not fake. Never make authentication, receipt proof or advisory agreement a condition of opening Google. Don't compare or claim to know the final posting account. The isolated Python helper reviewguard_identity.py implements consent, official SDK verification, audience/issuer/nonce checks, atomic redemption callback and tenant-scoped pseudonymization. Run python -m unittest discover -s tests -p test_reviewguard_identity.py -v. Tests inject synthetic claims; they do not validate a live token. The helper is not an endpoint and is not called by the static page. A production integration must configure the OAuth client, approved redirect/origin, Google SDK and transport (review and pin dependencies), short-lived session-bound nonce issuance and atomic consumption, CSRF protection, private secret management, rate limiting, privacy notice and user consent, and live verification. No POS, production credentials or live identity verification are enabled.
+
+## Hermes monitoring
+
+Use the existing authorized read-only review exporter and the updated Hermes skill; do not upload reviewer data to this public repository. The agent may prepare private potential-policy-violation cases, not submit them. No runtime installation or merchant credentials are provided in this change.
+
+## Tests
+
+Run node docs/client-reviews/test.cjs and node docs/client-reviews/reviewguard.test.cjs. The existing agent-skills repository supplies review, security, and test-agent guidance; external agent execution and browser/device testing remain release gates. Recheck current Google Maps policy before release: https://support.google.com/contributionpolicy/answer/7400114 .
+
+Google Business Profile API content is subject to the current API policies, including limits on storage (temporary, limited, secure, no more than 30 days, no manipulation or aggregation of stored API content). Do not export API content outside the authorized project for model training or external agent use. Confirm permissible processing and retention before enabling monitoring. https://developers.google.com/my-business/content/policies

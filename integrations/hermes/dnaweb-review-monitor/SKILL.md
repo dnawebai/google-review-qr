@@ -27,3 +27,12 @@ Use this skill for an owner-authorized business only. It is a read-only monitori
 ## Boundaries
 
 This skill does not install a Hermes service, configure a model, schedule jobs, grant Google account access or publish anything. Installation in the user's existing Hermes runtime and scheduling require a verified runtime, appropriate authorized credentials and a private output destination.
+
+## ReviewGuard policy audit (optional, owner-authorized)
+
+- Evaluate published content at every star rating under the official Maps policy: https://support.google.com/contributionpolicy/answer/7400114 . The star rating, negative sentiment, anonymous display name, sparse profile, or unfamiliar language are never evidence of fraud. Do not label a person or profile fake from weak signals. Do not scrape or seek private Google account metadata.
+- Look for possible spam, repeated distinctive text across independent reviews, explicit threats, exposed personal information, advertising, impersonation, and evidence of coordinated manipulation. Distinguish a claim of misconduct from verified facts; quoted or reported abuse is not automatically abuse by the reviewer. Return only candidates with a specific policy category, minimal redacted evidence, provenance, confidence explanation and a human-review recommendation. Uncertain cases remain unresolved; ordinary criticism remains untouched.
+- Use authorized review IDs or official review links only in a private owner report when available from the authorized source; do not invent IDs from sanitized exports. Never send reviewer data to public repositories, unapproved models, or third parties. No automated reporting, takedowns, or accusations. Direct the authorized merchant to Google's official Reviews Management Tool to make its own decision. Google alone determines removal.
+- Before shipping updates, use the existing agent-skills code reviewer, security auditor and test engineer roles to check for sentiment bias, privacy leaks, false positives, unchanged Google access, and untrusted review text. Do not claim the agents ran unless execution has been verified.
+
+- Before processing Business Profile API content, verify the current API policies and the approved project scope: https://developers.google.com/my-business/content/policies . Respect restrictions on caching, storage and aggregation of stored API content; do not transfer API data outside the approved project or use it for model training. Stop if compliant processing cannot be established.
