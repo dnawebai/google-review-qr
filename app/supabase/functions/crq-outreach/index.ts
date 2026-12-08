@@ -194,7 +194,7 @@ Recebeu este email porque este endereço está publicado no vosso site. Para nun
     subject: `${p.name}: ${rating} stars, but fewer reviews than ${more} places near you`,
     text: `Hello ${p.name} team,
 
-We ran a free check of your Google profile at ${street(p.address)}. You have ${rating} stars${praise}. But you have ${reviews} reviews, and ${quant} similar places near you have more. Google shows them first when someone nearby searches for a ${kind}.
+We ran a free check of your Google profile at ${street(p.address)}. You have ${rating} stars${praise}. But you have ${reviews} reviews, and ${quant} similar places near you have more. Google shows them first when someone nearby searches for ${/^[aeiou]/i.test(kind) ? "an" : "a"} ${kind}.
 
 Most of your customers are happy; they just don't think to write. A small QR sign on your counter reminds them at the right moment: they scan it with their phone and leave a review on Google in 30 seconds. Every customer chooses the stars they want, and every review goes straight to Google.
 
