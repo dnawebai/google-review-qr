@@ -289,14 +289,23 @@
     if (sel) sel.value = lang;
   }
 
+  // Translate as the page is parsed (index.html calls crqI18n.now() right after the hero and the
+  // footer), so a visitor never sees English first and then watches the page jump to their language.
+  const lang = pick();
+  let wired = false;
+  function now() { if (lang !== "en") apply(lang); else { const sel = document.getElementById("langPick"); if (sel) sel.value = "en"; } }
   function start() {
-    apply(pick());
+    now();
     const sel = document.getElementById("langPick");
-    if (sel) sel.addEventListener("change", () => {
-      try { localStorage.setItem("crq.lang", sel.value); } catch (e) {}
-      apply(sel.value);
-    });
+    if (sel && !wired) {
+      wired = true;
+      sel.addEventListener("change", () => {
+        try { localStorage.setItem("crq.lang", sel.value); } catch (e) {}
+        apply(sel.value);
+      });
+    }
   }
+  window.crqI18n = { now };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
