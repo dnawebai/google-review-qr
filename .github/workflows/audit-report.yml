@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "app/web/**"
+      - "app/supabase/functions/**"
       - "docs/client-reviews/**"
       - "docs/reporting/**"
       - "scripts/*audit*"

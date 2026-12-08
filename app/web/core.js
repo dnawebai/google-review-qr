@@ -234,6 +234,7 @@ const ClientReviews = (() => {
       seoIssues: websiteTested ? issues : [],
       scoreOverrides: { local, onpage: websiteTested ? w.onpage ?? null : null, speed, keywords, service },
       seoNote: (websiteTested ? "Preliminary homepage and listing assessment." : "The homepage could not be assessed.")
+        + (keywords !== null && w.keywordChecks ? " Keyword score checks category terms in the title, description and heading, plus locality." : "")
         + (speed !== null ? " Mobile PageSpeed: " + Math.round(w.speed) + "/100." : "")
         + " " + tested.join(", ").replace(/^./, m => m.toUpperCase()) + " not tested.",
       sources: [

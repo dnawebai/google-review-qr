@@ -142,3 +142,15 @@ test("authorized directory fallback rejects other locations and reconciles appro
   assert.equal(result.facts.distribution.reduce((left, right) => left + right, 0), 277);
   assert.equal(result.facts.reviewCount, facts.reviewCount);
 });
+
+test("homepage keyword evidence requires a specific category and matches whole words", async () => {
+  const { assessHomepageKeywords } = await import("../app/supabase/functions/_shared/audit-keywords.ts");
+  const input = { category: "Bakery", city: "São Paulo", title: "Bakery in São Paulo",
+    description: "Visit our bakery for fresh bread", heading: "An artisan bakery" };
+  assert.equal(assessHomepageKeywords(input).keywordScore, 5);
+  assert.equal(assessHomepageKeywords({ ...input, category: "Business services" }).keywordScore, null);
+  assert.equal(assessHomepageKeywords({ ...input, category: "bar" }).keywordScore, 2);
+  const result = assessHomepageKeywords({ category: "Паспорт", city: "Торонто",
+    title: "Паспорт · Торонто", description: "", heading: "" });
+  assert.equal(result.keywordScore, 3);
+});

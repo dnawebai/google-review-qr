@@ -1,3 +1,4 @@
+import { assessHomepageKeywords } from "../_shared/audit-keywords.ts";
 // DNA WEB Client Reviews QR: one edge function, many actions.
 // Deployed to the elp-ventures Supabase project with verify_jwt off; user tokens are checked here.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -154,11 +155,13 @@ async function auditSite(website: string | null, f: Record<string, any>) {
     status = r.status; finalUrl = r.url || website;
     html = (await r.text()).slice(0, 1_500_000);
   } catch { return { onpage: null, shop: false, issues: ["website did not respond"], status: 0 }; }
+  if (status < 200 || status >= 300) return { onpage: null, shop: false, issues: ["website returned an unsuccessful status"], status };
   const lower = html.toLowerCase();
   const tag = (re: RegExp) => (html.match(re) || [])[1]?.replace(/\s+/g, " ").trim() || "";
   const title = tag(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const desc = tag(/<meta[^>]+name=["']description["'][^>]*content=["']([^"']*)["']/i) || tag(/<meta[^>]+content=["']([^"']*)["'][^>]*name=["']description["']/i);
-  const city = norm(String(f.address || "").split(",").slice(-3, -2)[0] || "");
+  const locality = String(f.address || "").split(",").slice(-3, -2)[0] || "";
+  const city = norm(locality);
   const words = norm(String(f.type || "")).split(" ").filter(w => w.length > 3 && !["store", "shop", "service", "services"].includes(w));
   const imgs = html.match(/<img\b[^>]*>/gi) || [];
   const withAlt = imgs.filter(i => /\balt=["'][^"']+["']/i.test(i)).length;
@@ -178,7 +181,11 @@ async function auditSite(website: string | null, f: Record<string, any>) {
   const passed = checks.filter(c => c[1]).length;
   const onpage = passed >= 9 ? 5 : passed >= 7 ? 4 : passed >= 4 ? 3 : passed >= 2 ? 2 : 1;
   const shop = /(add to cart|add-to-cart|\/cart|checkout|order online|shop now|book now|\/shop\b|shopify|woocommerce|squarespace-commerce)/i.test(lower);
-  return { onpage, shop, issues: checks.filter(c => !c[1]).map(c => c[0]), status };
+  const keywordAssessment = assessHomepageKeywords({
+    category: String(f.type || ""), city: locality, title, description: desc,
+    heading: tag(/<h1[^>]*>([\s\S]*?)<\/h1>/i).replace(/<[^>]*>/g, " "),
+  });
+  return { onpage, shop, issues: checks.filter(c => !c[1]).map(c => c[0]), status, ...keywordAssessment };
 }
 
 async function pageSpeed(website: string | null, key: string | null) {
