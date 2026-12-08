@@ -16,14 +16,14 @@ const required = (name: string) => {
   if (!value) throw new Error("Missing billing configuration");
   return value;
 };
-const priceId = () => required("REVIEWGUARD_PROTECT_PRICE_ID");
+const protectPriceId = "price_1UkRRwBEHu8aLAZHeQkmlIK2";
 function stripeClient() {
   const key = required("REVIEWGUARD_STRIPE_RESTRICTED_KEY");
   if (!key.startsWith("rk_live_")) throw new Error("Live restricted key required");
   return new Stripe(key);
 }
 function approvedPrice(p: Stripe.Price) {
-  return p.id === priceId() && p.livemode && p.currency === "usd" && p.unit_amount === 29900 &&
+  return p.id === protectPriceId && p.livemode && p.currency === "usd" && p.unit_amount === 29900 &&
     p.recurring?.interval === "month" && p.recurring.interval_count === 1 && p.recurring.usage_type === "licensed";
 }
 type Account = {
@@ -45,7 +45,7 @@ async function update(row: Account, patch: Partial<Account>) {
 async function checkout(stripe: Stripe, row: Account) {
   if (row.stripe_subscription && !["canceled", "incomplete_expired"].includes(row.subscription_status))
     return reply(409, { error: "A subscription already exists." });
-  const price = await stripe.prices.retrieve(priceId());
+  const price = await stripe.prices.retrieve(protectPriceId);
   if (!price.active || !approvedPrice(price)) throw new Error("Unexpected Protect price");
   if (row.stripe_session) {
     const previous = await stripe.checkout.sessions.retrieve(row.stripe_session);
