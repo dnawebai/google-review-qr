@@ -154,3 +154,39 @@ test("homepage keyword evidence requires a specific category and matches whole w
     title: "Паспорт · Торонто", description: "", heading: "" });
   assert.equal(result.keywordScore, 3);
 });
+
+test("digital service scores use homepage link evidence and category-specific recommendations", async () => {
+  const { assessDigitalServices } = await import("../app/supabase/functions/_shared/audit-services.ts");
+  const homepage = "https://example.org/";
+  const documentLinks = '<a href="/appointments">Запис</a><a href="/requirements">Документи</a><a href="/faq">FAQ</a><a href="/contact">Contact</a>';
+  const completed = assessDigitalServices(documentLinks, homepage, "Passport service");
+  assert.equal(completed.score, 5);
+  assert.equal(completed.recommendation, null);
+  assert.equal(completed.checks.action, "Запис");
+  assert.equal(assessDigitalServices(documentLinks, homepage, "unknown"), null);
+
+  const markup = '<script>const link = \'<a href="/book">Book</a>\';</script>' +
+    '<a href="#book">Book</a><a aria-hidden="true" href="/book">Reservations</a>' +
+    '<a hidden href="/book">Book</a><a href="javascript:void(0)">Book</a><a href="/rooms">Rooms</a>';
+  const hotel = assessDigitalServices(markup, homepage, "Hotel");
+  assert.equal(hotel.score, 2);
+  assert.equal(hotel.checks.action, null);
+  assert.match(hotel.recommendation, /room booking/);
+  assert.doesNotMatch(hotel.recommendation, /ordering/);
+
+  const input = { f: { title: "An Inn", type: "Hotel", address: "A Road, Oakville, ON, Canada", website: homepage },
+    w: { status: 200, serviceAssessment: hotel }, c: [] };
+  const report = live.factsFromData("An Inn", input);
+  assert.equal(report.scores.service, 2);
+  assert.match(report.actions, /add a clear link for room booking/i);
+  assert.match(report.seoNote, /Linked flows were not tested/);
+  assert.equal(report.sources[2].url, homepage);
+  assert.match(live.reportDocument(report), /room booking/);
+  assert.ok(live.offers(report).some(offer => offer.key === "service" && offer.why === hotel.recommendation));
+  for (const w of [{ status: 503, serviceAssessment: hotel }, { status: 200, shop: true }, { status: 200 }]) {
+    const unassessed = live.factsFromData("An Inn", { ...input, w });
+    assert.equal(unassessed.scores.service, null);
+    assert.doesNotMatch(unassessed.actions, /room booking/i);
+    assert.ok(!live.offers(unassessed).some(offer => offer.key === "service"));
+  }
+});

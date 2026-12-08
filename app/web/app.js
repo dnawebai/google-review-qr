@@ -392,7 +392,7 @@
     if (s.onpage == null || s.onpage < 4) out.push(["Local SEO", "more Maps & search visits", s.onpage == null ? "Website could not be checked" : `${10 - (m.seoIssues || []).length}/10 on-page checks passed`]);
     if (s.local != null && s.local < 5) out.push(["Google Business Profile", "more calls & directions", "Profile is incomplete"]);
     if (s.speed == null || s.speed < 4) out.push(["Mobile speed", "fewer lost visitors", s.speed == null ? "Speed test pending" : `Speed score ${s.speed}/5`]);
-    if (s.service != null && s.service < 4) out.push(["Website ordering", "online orders & bookings", "No online ordering or booking found"]);
+    if (m.serviceRecommendation) out.push(["Digital services", "clearer next steps", m.serviceRecommendation]);
     return out;
   }
   function paintGain() {

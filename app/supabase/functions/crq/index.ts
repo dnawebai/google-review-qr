@@ -2,6 +2,7 @@ import { assessHomepageKeywords } from "../_shared/audit-keywords.ts";
 // DNA WEB Client Reviews QR: one edge function, many actions.
 // Deployed to the elp-ventures Supabase project with verify_jwt off; user tokens are checked here.
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { assessDigitalServices } from "../_shared/audit-services.ts";
 import { checkoutPlan } from "../_shared/checkout-plan.ts";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
@@ -185,7 +186,8 @@ async function auditSite(website: string | null, f: Record<string, any>) {
     category: String(f.type || ""), city: locality, title, description: desc,
     heading: tag(/<h1[^>]*>([\s\S]*?)<\/h1>/i).replace(/<[^>]*>/g, " "),
   });
-  return { onpage, shop, issues: checks.filter(c => !c[1]).map(c => c[0]), status, ...keywordAssessment };
+  const serviceAssessment = assessDigitalServices(html, finalUrl, String(f.type || "") + " " + String(f.title || ""));
+  return { onpage, shop, issues: checks.filter(c => !c[1]).map(c => c[0]), status, serviceAssessment, ...keywordAssessment };
 }
 
 async function pageSpeed(website: string | null, key: string | null) {

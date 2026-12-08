@@ -144,11 +144,7 @@ const ClientReviews = (() => {
     if (s.local != null && s.local < 4) out.push("complete the Google Business Profile (hours, phone, website and 10+ recent photos)");
     if (s.onpage != null && s.onpage < 4) out.push("fix on-page basics" + (d.seoIssues && d.seoIssues.length ? " (" + d.seoIssues.slice(0, 3).join(", ") + ")" : "") + " and clarify the main services and service areas");
     if (s.speed != null && s.speed < 4) out.push("speed up the mobile site (compress images, defer heavy scripts)");
-    if (/document|passport|паспорт|документ/i.test(d.categoryLabel + " " + d.name)) {
-      out.push("make appointment booking and required documents easy to find in each supported language");
-    } else if (s.service != null && s.service < 4) {
-      out.push("make the main customer action easy to find on the website");
-    }
+    if (d.serviceRecommendation) out.push(d.serviceRecommendation);
     if (num(d.rating) === null || !d.reviewCount) out.push("start collecting the first genuine Google reviews with the in-store QR program");
     else {
       if (s.reputation != null && s.reputation < 4) out.push((d.reviewCount < 50 ? "grow review volume past 50 and " : "") + "reply to recent reviews and address recurring complaints");
@@ -217,7 +213,9 @@ const ClientReviews = (() => {
     const local = f.address ? Math.max(1, localSignals.filter(Boolean).length) : null;
     const websiteTested = w.status >= 200 && w.status < 300;
     const keywords = websiteTested && Number.isInteger(w.keywordScore) ? w.keywordScore : null;
-    const service = websiteTested && Number.isInteger(w.serviceScore) ? w.serviceScore : null;
+    const assessedService = w.serviceAssessment;
+    const service = websiteTested && Number.isInteger(assessedService?.score) &&
+      assessedService.score >= 1 && assessedService.score <= 5 ? assessedService.score : null;
     const speed = num(w.speed) === null ? null : scoreLighthouse(w.speed, "perf");
     const issues = w.issues || [];
     const tested = ["Mobile speed", "backlinks", "organic traffic"].filter((x, i) => !(i === 0 && speed !== null));
@@ -232,15 +230,17 @@ const ClientReviews = (() => {
       distributionScope: f.distributionScope || (f.dist ? "population" : null),
       revenueEvidence: o.revenueEvidence,
       seoIssues: websiteTested ? issues : [],
+      serviceRecommendation: service !== null ? assessedService.recommendation : null,
       scoreOverrides: { local, onpage: websiteTested ? w.onpage ?? null : null, speed, keywords, service },
       seoNote: (websiteTested ? "Preliminary homepage and listing assessment." : "The homepage could not be assessed.")
         + (keywords !== null && w.keywordChecks ? " Keyword score checks category terms in the title, description and heading, plus locality." : "")
+        + (service !== null ? " Digital services score checks homepage links for an action, details, guidance and help. Linked flows were not tested." : "")
         + (speed !== null ? " Mobile PageSpeed: " + Math.round(w.speed) + "/100." : "")
         + " " + tested.join(", ").replace(/^./, m => m.toUpperCase()) + " not tested.",
       sources: [
         { name: "Google listing and comparable listings" + (o.source ? " (" + o.source + ")" : ""), date: evidenceDate, url: f.maps || f.review },
         { name: f.distributionSource || "Review distribution availability", date: evidenceDate },
-        { name: "DNA WEB homepage and listing assessment", date: evidenceDate, url: f.website },
+        { name: "DNA WEB homepage and listing assessment", date: evidenceDate, url: service !== null && safeWebUrl(assessedService.homepage) ? assessedService.homepage : f.website },
         ...(o.revenueEvidence === "luca-restaurants" ? [{ name: "Michael Luca, HBS Working Paper 12-016", url: "https://www.hbs.edu/faculty/Pages/item.aspx?num=41233" }] : []),
       ]
     };
@@ -266,7 +266,7 @@ const ClientReviews = (() => {
     if (s.onpage == null || s.onpage < 4) add("onpage", s.onpage);
     if (s.local != null && s.local < 5) add("local", s.local);
     if (s.speed == null || s.speed < 4) add("speed", s.speed);
-    if (s.service != null && s.service < 4) add("service", s.service);
+    if (r.serviceRecommendation) out.push({ key: "service", score: s.service, title: "Digital service improvement", why: r.serviceRecommendation });
     return out;
   }
 
