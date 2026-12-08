@@ -207,7 +207,7 @@ function publicReport(row: any, full: boolean) {
   const raw = row.data as Raw | null;
   return {
     id: row.id, name: row.name, status: row.status, error: row.error, slug: row.slug, accent: row.accent, logo: row.logo,
-    plan: row.plan, paid: !!row.paid_at, setup_status: row.setup_status, created_at: row.created_at, full,
+    plan: row.plan, paid: !!row.paid_at, pending: !!row.stripe_session && !row.paid_at, setup_status: row.setup_status, created_at: row.created_at, full,
     data: raw ? (full ? { ...raw, c: (raw.c || []).filter(([n]) => !norm(n).includes(brandOf(row.name))) } : preview(row.name, raw)) : null,
   };
 }
@@ -327,7 +327,7 @@ async function mine(req: Request, body: any) {
   const user = await userOf(req);
   if (!user) return json({ error: "Please sign in." }, 401);
   const admin = ((await setting("admin_emails")) || "").split(",").map(s => s.trim().toLowerCase()).includes((user.email || "").toLowerCase());
-  let q = db.from("crq_reports").select("id,name,status,slug,plan,paid_at,setup_status,created_at,email").order("created_at", { ascending: false }).limit(100);
+  let q = db.from("crq_reports").select("id,name,status,slug,plan,paid_at,setup_status,created_at,email,stripe_session").order("created_at", { ascending: false }).limit(100);
   if (!admin || !(body.all === true || body.all === "1")) q = q.eq("user_id", user.id);
   const { data } = await q;
   return json({ admin, reports: data || [] });
@@ -347,6 +347,40 @@ async function checkout(req: Request, body: any) {
   u.searchParams.set("client_reference_id", row.id);
   if (user.email) u.searchParams.set("prefilled_email", user.email);
   return json({ url: u.toString() });
+}
+
+// After Stripe redirects back with ?paid={CHECKOUT_SESSION_ID}. If a Stripe secret key is configured the session
+// is verified right here; otherwise the webhook (crq-stripe) or an admin confirms it.
+async function confirm(req: Request, body: any) {
+  const session = String(body.session || "");
+  const { row, owner } = await loadOwned(req, String(body.id || ""));
+  if (!row || !owner) return json({ error: "Not allowed." }, 403);
+  if (row.paid_at) return json(publicReport(row, true));
+  if (!/^cs_(live|test)_[A-Za-z0-9]+$/.test(session)) return json({ error: "Invalid payment reference." }, 400);
+  const sk = await setting("stripe_secret_key");
+  if (sk) {
+    const r = await fetch("https://api.stripe.com/v1/checkout/sessions/" + session, { headers: { Authorization: "Bearer " + sk } });
+    const s = await r.json().catch(() => ({}));
+    if (r.ok && s.payment_status === "paid" && s.client_reference_id === row.id) {
+      const kitId = await setting("stripe_link_kit_id");
+      const kit = (kitId && s.payment_link === kitId) || (s.amount_total ?? 0) >= 10000;
+      const { data } = await db.from("crq_reports").update({
+        paid_at: new Date().toISOString(), stripe_session: session, plan: kit ? "kit" : "report",
+        email: s.customer_details?.email || row.email, ...(kit ? { setup_status: "requested" } : {}),
+      }).eq("id", row.id).select("*").single();
+      return json(publicReport(data, true));
+    }
+  }
+  if (!row.stripe_session) await db.from("crq_reports").update({ stripe_session: session }).eq("id", row.id);
+  return json({ ...publicReport({ ...row, stripe_session: session }, false), pending: true });
+}
+
+async function markPaid(req: Request, body: any) {
+  const { row, admin } = await loadOwned(req, String(body.id || ""));
+  if (!row || !admin) return json({ error: "Not allowed." }, 403);
+  const plan = body.plan === "report" ? "report" : "kit";
+  await db.from("crq_reports").update({ paid_at: new Date().toISOString(), plan, ...(plan === "kit" ? { setup_status: "requested" } : {}) }).eq("id", row.id);
+  return json({ ok: true });
 }
 
 async function lead(req: Request, body: any) {
@@ -381,6 +415,8 @@ Deno.serve(async (req) => {
       case "page": return await page(body);
       case "mine": return await mine(req, body);
       case "checkout": return await checkout(req, body);
+      case "confirm": return await confirm(req, body);
+      case "markpaid": return await markPaid(req, body);
       case "lead": return await lead(req, body);
       case "setup": return await setup(req, body);
       case "ping": return json({ ok: true, google: !!(await setting("google_maps_api_key")), payments: !!(await setting("stripe_link_kit")) });

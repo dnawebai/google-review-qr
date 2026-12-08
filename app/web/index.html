@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client Reviews QR · Free Google Business Performance Audit · DNA WEB</title>
+<meta name="description" content="Paste your Google Maps link and get a free business performance audit: Google rating, local competitors, website SEO, mobile speed and the revenue you could gain. Then get a branded QR sign that brings you more 5-star reviews.">
+<meta property="og:title" content="How does your business perform on Google? Free audit in 30 seconds.">
+<meta property="og:description" content="Rating, competitors, SEO, mobile speed and your revenue opportunity, plus a QR sign that grows your Google reviews.">
+<meta name="theme-color" content="#0f1b2d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%232563eb'/%3E%3Ctext x='32' y='43' font-size='32' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'%3E%E2%98%85%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="DNA WEB Client Reviews QR home">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#2563eb"/><g transform="rotate(-35 32 32)"><g fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"><path d="M12 32c4-9 8-9 10 0s6 9 10 0 8-9 10 0 6 9 10 0"/><path d="M12 32c4 9 8 9 10 0s6-9 10 0 8 9 10 0 6-9 10 0"/></g></g></svg>
+    <span><b>DNA WEB</b><small>Client Reviews QR</small></span>
+  </a>
+  <nav>
+    <a href="#how">How it works</a>
+    <a href="#pricing">Pricing</a>
+    <button class="link" id="navMine" hidden>My reports</button>
+    <button class="btn ghost sm" id="navAuth">Sign in</button>
+  </nav>
+</header>
+
+<main>
+<!-- 1. Start -->
+<section id="start" class="view hero">
+  <div class="hero-copy">
+    <p class="eyebrow">Free audit · 30 seconds · no credit card</p>
+    <h1>How does your business perform on <span class="g">Google</span>?</h1>
+    <p class="lede">Paste your Google Maps link. We check your rating, your local competitors, your website SEO and mobile speed, then show how much revenue better reviews could bring you.</p>
+    <form id="go" class="go" autocomplete="off">
+      <label for="q" class="sr">Google Maps link or business name and city</label>
+      <div class="field">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+        <input id="q" name="q" type="text" inputmode="url" placeholder="https://maps.app.goo.gl/…  or  “Aveiro Bakery Oakville”" required minlength="3">
+        <button class="btn primary" type="submit">Analyze my business</button>
+      </div>
+      <p class="err" id="goErr" role="alert" hidden></p>
+      <p class="try">No link handy? <button type="button" class="link" id="tryAveiro">Try a real example (Aveiro Bakery, Oakville)</button></p>
+    </form>
+  </div>
+  <aside class="howto" aria-labelledby="howtoT">
+    <h2 id="howtoT">What do I paste?</h2>
+    <p class="sub">The link to <b>your business on Google Maps</b>. Any of these works:</p>
+    <ol>
+      <li><b>On your phone:</b> open Google Maps, search your business, tap <b>Share</b> then <b>Copy link</b>. It looks like <code>https://maps.app.goo.gl/AbC123</code>.</li>
+      <li><b>On a computer:</b> search your business on <a href="https://www.google.com/maps" target="_blank" rel="noopener">google.com/maps</a>, click it, and copy the address bar. It starts with <code>google.com/maps/place/…</code>.</li>
+      <li><b>Or simply type</b> the business name and city, e.g. <code>Aveiro Bakery Oakville</code>.</li>
+    </ol>
+    <p class="note">Tip: make sure the link opens your business card (name, stars, address), not just a map area.</p>
+  </aside>
+</section>
+
+<!-- 2. Scanning -->
+<section id="scan" class="view" hidden aria-live="polite">
+  <div class="scanbox">
+    <div class="radar" aria-hidden="true"><i></i><i></i><i></i><b>★</b></div>
+    <h2>Analyzing <span id="scanName">your business</span></h2>
+    <ol class="steps" id="steps"></ol>
+    <div class="meter"><i id="meterBar"></i></div>
+    <div class="live">
+      <div><small>Google rating</small><b id="lvRating">–</b></div>
+      <div><small>Reviews</small><b id="lvReviews">–</b></div>
+      <div><small>Competitors found</small><b id="lvComp">–</b></div>
+      <div><small>SEO checks</small><b id="lvSeo">–</b></div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Result -->
+<section id="result" class="view" hidden>
+  <div class="res-head">
+    <div>
+      <p class="eyebrow" id="resEyebrow">Business performance audit</p>
+      <h1 id="resName">Business</h1>
+      <p class="sub" id="resAddr"></p>
+    </div>
+    <div class="res-actions" id="resActions"></div>
+  </div>
+
+  <div class="paidbar" id="paidBar" hidden></div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="gain" id="gain"></div>
+
+  <div class="two">
+    <div class="panel">
+      <div class="panel-h"><h2>Your one-page audit</h2><span class="tag" id="reportTag">Preview</span></div>
+      <div class="reportwrap" id="reportWrap">
+        <iframe id="reportFrame" title="Business performance audit" loading="lazy"></iframe>
+        <div class="lock" id="reportLock">
+          <div class="lockcard">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3H9z"/></svg>
+            <h3>Unlock the full report</h3>
+            <p>Competitor names, every failed website check, your star breakdown and the ranked action plan.</p>
+            <button class="btn primary" data-buy="kit">Get the Review Booster Kit · CA$197</button>
+            <button class="btn ghost" data-buy="report">Full report only · CA$49</button>
+          </div>
+        </div>
+      </div>
+      <div class="row gap" id="reportBtns" hidden>
+        <button class="btn" id="printReport">Print / save PDF (1 page)</button>
+        <button class="btn ghost" id="dlReport">Download HTML</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h"><h2>Your review QR sign</h2><span class="tag ok" id="qrTag">Auto-tested</span></div>
+      <div class="qrgrid">
+        <div class="poster"><img id="posterImg" alt="QR sign preview"><div class="wm" id="posterWm">PREVIEW</div></div>
+        <div class="qrside">
+          <label class="lbl">Brand colour <input type="color" id="accent" value="#E8B10A"></label>
+          <label class="lbl">Logo (PNG, JPG or WebP)
+            <input type="file" id="logo" accept="image/png,image/jpeg,image/webp">
+          </label>
+          <button class="link" id="logoClear" hidden>Remove logo</button>
+          <div class="test" id="qrTest" aria-live="polite">
+            <h3>Automatic QR test</h3>
+            <ul id="testList"></ul>
+          </div>
+          <div class="row gap wrap" id="qrBtns" hidden>
+            <button class="btn" id="dlPng">Download print PNG</button>
+            <button class="btn ghost" id="dlSvg">Download SVG</button>
+            <button class="btn ghost" id="copyLink">Copy page link</button>
+          </div>
+        </div>
+      </div>
+      <div class="phone" aria-label="What your customers see after scanning">
+        <div class="phone-top"><span></span></div>
+        <iframe id="phoneFrame" title="5-star review page preview" loading="lazy"></iframe>
+      </div>
+      <p class="note center">This is the page your customers open when they scan: 5 stars already selected, one tap to post on Google.</p>
+    </div>
+  </div>
+
+  <div class="panel" id="setupPanel" hidden></div>
+
+  <div class="panel" id="growth">
+    <div class="panel-h"><h2>Where the money is: your growth plan</h2></div>
+    <p class="sub">Matched to the weak spots in this audit. Each one is a separate service you can request; we reply with a fixed quote within one business day.</p>
+    <div class="offers" id="offers"></div>
+  </div>
+</section>
+
+<!-- 4. My reports -->
+<section id="mine" class="view" hidden>
+  <div class="panel">
+    <div class="panel-h"><h2>My reports</h2><label class="adminall" id="adminAllWrap" hidden><input type="checkbox" id="adminAll"> Show all clients (admin)</label></div>
+    <div id="mineList" class="list"></div>
+    <p><button class="btn primary" id="newAudit">New audit</button></p>
+  </div>
+</section>
+
+<!-- How it works -->
+<section id="how" class="band">
+  <h2>From Google Maps link to more 5-star reviews</h2>
+  <div class="how3">
+    <div><b>1</b><h3>Free audit</h3><p>Paste your Maps link. We read your Google listing, benchmark up to 20 nearby competitors, run 10 website SEO checks and Google's mobile speed test.</p></div>
+    <div><b>2</b><h3>Your branded QR sign</h3><p>Upload your logo and colour. The QR opens your own page with 5 stars pre-selected and a one-tap “Post on Google” button. We test every code automatically.</p></div>
+    <div><b>3</b><h3>We set up Google for you</h3><p>With the Kit, our team configures your Google Business Profile by hand: categories, hours, photos, products and the review link. That is the only manual step; we tell you exactly what we need.</p></div>
+  </div>
+</section>
+
+<section id="pricing" class="band alt">
+  <h2>Simple pricing, one-time</h2>
+  <p class="sub center">Prices in Canadian dollars. Secure checkout by Stripe.</p>
+  <div class="prices">
+    <div class="price">
+      <h3>Free audit</h3><p class="amt">CA$0</p>
+      <ul><li>Rating, reviews and local rank</li><li>SEO score and mobile speed</li><li>Revenue opportunity estimate</li><li>QR sign preview + automatic test</li></ul>
+      <a class="btn ghost" href="#start">Start free</a>
+    </div>
+    <div class="price">
+      <h3>Full report</h3><p class="amt">CA$49</p>
+      <ul><li>Everything in the free audit</li><li>Competitor names and ratings</li><li>Every failed website check</li><li>Ranked action plan, print-ready PDF</li></ul>
+      <button class="btn" data-buy="report">Unlock report</button>
+    </div>
+    <div class="price best">
+      <span class="ribbon">Most popular</span>
+      <h3>Review Booster Kit</h3><p class="amt">CA$197</p>
+      <ul><li>Full report included</li><li>Print-ready branded QR sign (PNG + SVG)</li><li>Hosted 5-star review page</li><li><b>Manual Google Business Profile setup</b> by our team within 48 h</li></ul>
+      <button class="btn primary" data-buy="kit">Get the kit</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <p><b>DNA WEB</b> · Evidence first, pressure never. · Reports use public Google data, a homepage audit and Google PageSpeed; revenue figures are illustrative scenarios, not forecasts.</p>
+  <p>We never post reviews for you: customers choose their own rating on Google.</p>
+</footer>
+
+<!-- Auth dialog -->
+<dialog id="auth">
+  <form method="dialog" id="authForm">
+    <h2 id="authTitle">Create your account</h2>
+    <p class="sub" id="authSub">Save your report and continue to secure checkout.</p>
+    <label class="lbl">Email <input type="email" id="authEmail" required autocomplete="email"></label>
+    <label class="lbl">Password <input type="password" id="authPass" required minlength="8" autocomplete="new-password"></label>
+    <p class="err" id="authErr" role="alert" hidden></p>
+    <div class="row gap"><button class="btn primary" id="authGo" value="go">Create account</button><button class="btn ghost" value="cancel" formnovalidate>Cancel</button></div>
+    <p class="note">Already have an account? <button type="button" class="link" id="authSwap">Sign in</button></p>
+  </form>
+</dialog>
+
+<dialog id="leadDlg">
+  <form method="dialog" id="leadForm">
+    <h2 id="leadTitle">Request a quote</h2>
+    <p class="sub" id="leadSub"></p>
+    <label class="lbl">Email <input type="email" id="leadEmail" required autocomplete="email"></label>
+    <label class="lbl">Anything we should know? <textarea id="leadNote" rows="3" maxlength="1000"></textarea></label>
+    <div class="row gap"><button class="btn primary" value="go">Send request</button><button class="btn ghost" value="cancel" formnovalidate>Cancel</button></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="/vendor/qrcode-generator.js"></script>
+<script src="/vendor/jsQR.js"></script>
+<script src="/core.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
