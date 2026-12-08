@@ -8,7 +8,7 @@ const KEY = "sb_publishable__0OSsHNOWRf5SP-o40Naiw_CDSshuti";
 function notFound(res, msg) {
   res.statusCode = 404;
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found</title><body style="font:16px system-ui;text-align:center;padding:12vh 20px;color:#202124"><h1>Page not found</h1><p>${C.esc(msg)}</p><p><a href="/">DNA WEB Client Reviews QR</a></p></body>`);
+  res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found</title><body style="font:16px system-ui;text-align:center;padding:12vh 20px;color:#202124"><h1>Page not found</h1><p>${C.esc(msg)}</p><p><a href="https://dnaweb.ai/reviews/qr/">DNA WEB Client Reviews QR</a></p></body>`);
 }
 
 module.exports = async (req, res) => {

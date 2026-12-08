@@ -5,6 +5,7 @@
   const SB = "https://ehiznzqtibypasieujyi.supabase.co";
   const KEY = "sb_publishable__0OSsHNOWRf5SP-o40Naiw_CDSshuti";
   const FN = SB + "/functions/v1/crq";
+  const BASE = "/reviews/qr"; // the app lives at dnaweb.ai/reviews/qr (and the same path on Vercel)
   const $ = id => document.getElementById(id);
   const esc = C.esc;
   const money = n => "$" + Math.round(n).toLocaleString("en-US");
@@ -53,7 +54,7 @@
     const t = session?.access_token;
     session = null; store.set("crq.session", null); paintNav(); closeMenu();
     if (t) gotrue("logout", null, "POST", t).catch(() => {});
-    if (!$("mine").hidden) { history.pushState(null, "", "/"); show("start"); }
+    if (!$("mine").hidden) { history.pushState(null, "", BASE + "/"); show("start"); }
     toast("You are logged out.");
   }
   function paintNav() {
@@ -247,7 +248,7 @@
   const EXAMPLE = "https://www.google.com/maps/place/Casa+Cipriani+New+York/@40.7010955,-74.0118779,17z/data=!3m1!4b1!4m6!3m5!1s0x89c25a14a047d5d1:0x1723e16babcfba81!8m2!3d40.7010955!4d-74.0118779";
   $("tryExample").onclick = () => { $("q").value = EXAMPLE; $("go").requestSubmit(); };
   $("go").addEventListener("submit", e => { e.preventDefault(); analyze($("q").value); });
-  $("newAudit").onclick = () => { history.pushState(null, "", "/"); show("start"); $("q").focus(); };
+  $("newAudit").onclick = () => { history.pushState(null, "", BASE + "/"); show("start"); $("q").focus(); };
 
   /* ---------- 2. scanning animation ---------- */
   const STEPS = [
@@ -297,7 +298,7 @@
   let current = null, model = null, brand = { accent: C.DEFAULT_ACCENT, logo: null };
   function open(rep, fresh) {
     current = rep; store.set("crq.last", rep.id);
-    history.replaceState(null, "", "/?r=" + rep.id);
+    history.replaceState(null, "", BASE + "/?r=" + rep.id);
     brand = { accent: C.DEFAULT_ACCENT, logo: rep.logo || null }; // sign colours are fixed
     show("result");
     $("resName").textContent = rep.name;
@@ -410,14 +411,14 @@
   }
 
   /* ---------- QR sign + automatic test ---------- */
-  const landingUrl = () => location.origin + "/r/" + current.slug;
+  const landingUrl = () => location.origin + BASE + "/r/" + current.slug;
   let posterSvg = "";
   const flagCache = {};
   function flagFor(address) {
     const cc = C.countryCode(address);
     if (!cc) return Promise.resolve("");
     const k = cc.toLowerCase();
-    return flagCache[k] || (flagCache[k] = fetch("/vendor/flags/" + k + ".svg").then(r => r.ok ? r.text() : "").catch(() => ""));
+    return flagCache[k] || (flagCache[k] = fetch(BASE + "/vendor/flags/" + k + ".svg").then(r => r.ok ? r.text() : "").catch(() => ""));
   }
   async function renderPoster() {
     const [flagSvg, meta] = await Promise.all([flagFor(current?.data?.f?.address || model.address), brand.logo ? logoMeta(brand.logo).catch(() => null) : null]);
@@ -598,7 +599,7 @@
   /* ---------- 4. my reports ---------- */
   async function openMine() {
     if (!(await needLogin("Log in to see your reports."))) return;
-    show("mine"); history.replaceState(null, "", "/?mine=1");
+    show("mine"); history.replaceState(null, "", BASE + "/?mine=1");
     const all = $("adminAll").checked;
     $("mineList").innerHTML = `<p class="sub">Loading…</p>`;
     try {
@@ -610,7 +611,7 @@
         const admin = r.admin ? `${!x.paid_at ? `<button class="btn ghost sm" data-mark="${x.id}">Mark paid (kit)</button>` : ""}
           ${x.plan === "kit" ? `<select data-setup="${x.id}" aria-label="Setup status">${["requested", "in_progress", "done", "not_started"].map(s => `<option ${s === x.setup_status ? "selected" : ""}>${s}</option>`).join("")}</select>` : ""}` : "";
         return `<div class="item"><div><b>${esc(x.name)}</b><br><small>${esc(state)} · ${new Date(x.created_at).toLocaleDateString()}${r.admin && x.email ? " · " + esc(x.email) : ""}${x.plan === "kit" ? " · setup: " + esc(x.setup_status) : ""}</small></div>
-          <div class="acts"><a class="btn sm" href="/?r=${x.id}">Open</a>${admin}</div></div>`;
+          <div class="acts"><a class="btn sm" href="${BASE}/?r=${x.id}">Open</a>${admin}</div></div>`;
       }).join("");
     } catch (x) { $("mineList").innerHTML = `<p class="err">${esc(x.message)}</p>`; }
   }

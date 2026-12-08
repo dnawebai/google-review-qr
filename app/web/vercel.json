@@ -2,12 +2,20 @@
   "cleanUrls": true,
   "rewrites": [
     {
-      "source": "/og.jpg",
+      "source": "/reviews/qr/og.jpg",
       "destination": "https://raw.githubusercontent.com/dnawebai/google-review-qr/55f2f2ceaa16eb76d5ef61d323a9e6614efc0b5e/app/web/og.jpg"
     },
     {
-      "source": "/apple-touch-icon.png",
+      "source": "/reviews/qr/apple-touch-icon.png",
       "destination": "https://raw.githubusercontent.com/dnawebai/google-review-qr/55f2f2ceaa16eb76d5ef61d323a9e6614efc0b5e/app/web/apple-touch-icon.png"
+    },
+    {
+      "source": "/reviews/qr/r/:slug",
+      "destination": "/api/r?slug=:slug"
+    },
+    {
+      "source": "/reviews/qr/r/:slug/",
+      "destination": "/api/r?slug=:slug"
     },
     {
       "source": "/r/:slug",
@@ -16,6 +24,18 @@
     {
       "source": "/r/:slug/",
       "destination": "/api/r?slug=:slug"
+    },
+    {
+      "source": "/reviews/qr",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/reviews/qr/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/reviews/qr/:path*",
+      "destination": "/:path*"
     }
   ],
   "headers": [
@@ -49,13 +69,35 @@
       ]
     },
     {
-      "source": "/vendor/(.*)",
+      "source": "/reviews/qr/vendor/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
           "value": "public, max-age=604800"
         }
       ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/reviews/qr/",
+      "permanent": false
+    },
+    {
+      "source": "/terms",
+      "destination": "/reviews/qr/terms",
+      "permanent": true
+    },
+    {
+      "source": "/privacy",
+      "destination": "/reviews/qr/privacy",
+      "permanent": true
+    },
+    {
+      "source": "/refunds",
+      "destination": "/reviews/qr/refunds",
+      "permanent": true
     }
   ]
 }
