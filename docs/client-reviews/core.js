@@ -401,19 +401,19 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
 <style>
 :root{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#202124;background:#f7f8fa}
 *{box-sizing:border-box}body{margin:0;padding:24px 16px}
-main{max-width:440px;margin:4vh auto;padding:28px 24px;background:#fff;border:1px solid #dadce0;border-radius:24px;text-align:center}
+main{max-width:440px;margin:4vh auto;padding:clamp(20px,6vw,28px) clamp(14px,5vw,24px);background:#fff;border:1px solid #dadce0;border-radius:24px;text-align:center}
 h1{margin:4px 0 14px;font-size:inherit}.logo{display:block;width:min(260px,90%);max-height:150px;height:auto;margin:auto;object-fit:contain}
 .wm{display:flex;flex-direction:column;align-items:center;line-height:1}.wm1{font:italic 700 clamp(40px,13vw,64px)/1.05 "Snell Roundhand","Segoe Script","Brush Script MT","Dancing Script",cursive}.wm2{font:600 clamp(34px,11vw,54px)/1.1 system-ui,sans-serif}
 .lead{font-size:18px;margin:0 0 18px}.lead strong{font-weight:700}
 fieldset{border:0;margin:0;padding:0}legend{font-weight:700;font-size:19px;margin:0 auto 6px}
-.choices{display:flex;justify-content:center;gap:6px}.star{position:relative;cursor:pointer}
-.star input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.star span{font-size:52px;line-height:1.2;color:#d5d9de;transition:color .15s}
+.choices{display:flex;justify-content:center;gap:clamp(0px,1.5vw,6px)}.star{position:relative;cursor:pointer}
+.star input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.star span{display:inline-block;font-size:clamp(36px,11vw,52px);line-height:1.2;color:#d5d9de;transition:color 150ms ease,transform 160ms cubic-bezier(.23,1,.32,1)}.star:active span{transform:scale(.9)}
 .star.on span{color:${accent}}.star input:focus-visible+span{outline:3px solid #1967d2;border-radius:6px}
 #chosen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 label.c{display:block;text-align:left;font-weight:700;font-size:18px;margin:22px 0 8px}
 textarea{display:block;width:100%;min-height:96px;font:inherit;border:1px solid #bdc1c6;border-radius:12px;padding:12px;resize:vertical}
 textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
-.primary{display:block;margin-top:18px;background:#1967d2;border-radius:12px;padding:15px;color:#fff;font-weight:700;font-size:18px;text-decoration:none}
+.primary{display:block;margin-top:18px;background:#1967d2;border-radius:12px;padding:15px;color:#fff;font-weight:700;font-size:18px;text-decoration:none;transition:transform 160ms cubic-bezier(.23,1,.32,1)}.primary:active{transform:scale(.97)}
 .primary:focus-visible{outline:3px solid #202124;outline-offset:4px}
 .tip{font-size:13px;color:#5f6368;margin:12px 0 0}
 </style>
@@ -461,6 +461,7 @@ textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${n * 10}" height="${n * 10}" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><rect width="${n}" height="${n}" fill="#fff"/><path fill="#000" d="${qrPath(m, 4, 4, m.length)}"/></svg>`;
   }
   const MAPLE = [[0, -1], [.13, -.76], [.27, -.84], [.21, -.38], [.46, -.62], [.52, -.49], [.74, -.55], [.66, -.3], [.78, -.24], [.46, .06], [.53, .23], [.06, .16], [.07, .62], [-.07, .62], [-.06, .16], [-.53, .23], [-.46, .06], [-.78, -.24], [-.66, -.3], [-.74, -.55], [-.52, -.49], [-.46, -.62], [-.21, -.38], [-.27, -.84], [-.13, -.76]];
+  function star5(cx, cy, r) { const p = []; for (let i = 0; i < 10; i++) { const a = Math.PI / 5 * i - Math.PI / 2, d = i % 2 ? r * .45 : r; p.push((cx + d * Math.cos(a)).toFixed(1) + " " + (cy + d * Math.sin(a)).toFixed(1)); } return "M" + p.join("L") + "Z"; }
   function maple(cx, cy, s) { return "M" + MAPLE.map(([x, y]) => (cx + x * s).toFixed(1) + " " + (cy + y * s).toFixed(1)).join("L") + "Z"; }
   function arc(cx, cy, r, a1, a2) {
     const p = a => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)].map(v => v.toFixed(2)).join(" ");
@@ -512,7 +513,7 @@ ${logo}
 ${lines}
 <text x="512" y="308" text-anchor="middle" fill="${ink}" font-family="${sans}" font-weight="800" font-size="${hs}" letter-spacing="-0.5">${esc(head)}</text>
 <path d="M245 382H455M569 382H779" stroke="${accent}" stroke-width="3"/>
-<path d="${maple(512, 382, 31)}" fill="#E21B23"/>
+<path d="${star5(512, 384, 30)}" fill="#FBBC05"/>
 <rect x="268" y="468" width="490" height="490" fill="#fff"/>
 <path fill="#000" d="${qrPath(m, 284, 484, 458)}"/>
 <circle cx="308" cy="1090" r="60" fill="#FCE9D8"/>

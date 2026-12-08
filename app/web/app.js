@@ -131,7 +131,7 @@
     let done = false, result = null, error = null;
     const req = api("analyze", { query: q }).then(r => (result = r), e => (error = e)).finally(() => (done = true));
     for (let i = 0; i < lis.length; i++) {
-      lis[i].className = "on"; $("meterBar").style.width = ((i + 0.5) / lis.length * 100) + "%";
+      lis[i].className = "on"; $("meterBar").style.transform = "scaleX(" + ((i + 0.5) / lis.length) + ")";
       if (i === 2) { while (!done) await sleep(150); }
       if (error) break;
       if (i === 2 && result?.data) {
@@ -147,7 +147,7 @@
     }
     await req;
     if (error) { show("start"); $("goErr").textContent = error.message; $("goErr").hidden = false; return; }
-    $("meterBar").style.width = "100%"; await sleep(300);
+    $("meterBar").style.transform = "scaleX(1)"; await sleep(300);
     open(result, true);
   }
 
