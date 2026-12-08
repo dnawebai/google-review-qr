@@ -27,11 +27,11 @@
     },
     {
       "source": "/reviews/qr",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/reviews/qr/",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/reviews/qr/:path*",
