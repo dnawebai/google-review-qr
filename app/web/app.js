@@ -343,7 +343,7 @@
       pb.innerHTML = `<b>Unlocked.</b> Your full report and print-ready QR sign are below.${current.plan === "kit" ? " Your Google Business Profile setup is booked: see the steps further down." : ""}`;
     } else if (current.pending) {
       pb.hidden = false; pb.className = "paidbar wait";
-      pb.innerHTML = `<b>Payment received, thank you.</b> Your report unlocks as soon as Stripe confirms the payment. This page refreshes by itself; you will also find it under My reports.`;
+      pb.innerHTML = `<b>Checking your payment.</b> Your report unlocks as soon as Stripe confirms the payment. This page refreshes by itself; you will also find it under My reports.`;
     } else pb.hidden = true;
     $("resActions").innerHTML = current.full ? `<button class="btn" id="raPrint">Print report</button><button class="btn ghost" id="raSign">Download QR sign</button>`
       : `<button class="btn primary" data-buy="kit">Unlock report + QR kit</button>`;

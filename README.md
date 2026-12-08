@@ -70,3 +70,11 @@ Direct review URLs and Maps URLs with explicit Place IDs work without the API ke
 ## Authorized review monitoring
 
 The optional [Google Business Profile exporter and Hermes skill](integrations/hermes/README.md) provide a read-only review snapshot for the Review Insights dashboard and a draft-only owner-response workflow. Live use requires authorization from the business owner or manager and a private runtime. No Google review or reply is submitted by this integration.
+
+### Reviews checkout verification
+
+Run `node --test app/supabase/tests/checkout.test.mjs` with Node 24 or later. The test runs the two edge function handlers with a fixture database and signed Stripe events. It never calls Stripe or Supabase.
+
+For connected staging, configure the two sandbox Payment Link URLs and their matching, distinct Payment Link IDs in the same staging environment. Use `STRIPE_LINK_REPORT`, `STRIPE_LINK_REPORT_ID`, `STRIPE_LINK_KIT` and `STRIPE_LINK_KIT_ID`. Set a sandbox-only Stripe API key and the signing secret for the staging webhook. Both fulfillment paths use the Payment Link ID to identify the plan independently of the amount charged.
+
+Complete both checkouts with a Stripe test payment method. Confirm the return unlocks the right product, the signed webhook updates the same report, and replay keeps the original fulfillment state. Test cancellation and verify the report remains locked. Keep production pricing and credentials separate from staging.

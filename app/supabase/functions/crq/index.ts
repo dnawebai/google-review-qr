@@ -1,6 +1,7 @@
 // DNA WEB Client Reviews QR: one edge function, many actions.
 // Deployed to the elp-ventures Supabase project with verify_jwt off; user tokens are checked here.
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { checkoutPlan } from "../_shared/checkout-plan.ts";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -284,7 +285,7 @@ async function report(req: Request, body: any) {
 async function claim(req: Request, body: any) {
   const user = await userOf(req);
   if (!user) return json({ error: "Please log in." }, 401);
-  const { data: row } = await db.from("crq_reports").select("id,user_id").eq("id", String(body.id || "")).maybeSingle();
+  const { data: row } = await db.from("crq_reports").select("id,user_id,paid_at,status").eq("id", String(body.id || "")).maybeSingle();
   if (!row) return json({ error: "Report not found." }, 404);
   if (row.user_id && row.user_id !== user.id) return json({ error: "This report belongs to another account." }, 403);
   await db.from("crq_reports").update({ user_id: user.id, email: user.email }).eq("id", row.id);
@@ -336,13 +337,24 @@ async function mine(req: Request, body: any) {
 async function checkout(req: Request, body: any) {
   const user = await userOf(req);
   if (!user) return json({ error: "Please log in." }, 401);
-  const plan = body.plan === "report" ? "report" : "kit";
+  const plan = body.plan;
+  if (plan !== "report" && plan !== "kit") return json({ error: "Choose a checkout plan." }, 400);
+  const [link, linkId, otherLinkId] = await Promise.all([
+    setting("stripe_link_" + plan),
+    setting("stripe_link_" + plan + "_id"),
+    setting(plan === "report" ? "stripe_link_kit_id" : "stripe_link_report_id"),
+  ]);
+  if (!link || !linkId || linkId === otherLinkId) return json({ error: "Payments are not configured yet." }, 503);
   const { data: row } = await db.from("crq_reports").select("id,user_id").eq("id", String(body.id || "")).maybeSingle();
   if (!row) return json({ error: "Report not found." }, 404);
   if (row.user_id && row.user_id !== user.id) return json({ error: "This report belongs to another account." }, 403);
-  if (!row.user_id) await db.from("crq_reports").update({ user_id: user.id, email: user.email }).eq("id", row.id);
-  const link = await setting("stripe_link_" + plan);
-  if (!link) return json({ error: "Payments are not configured yet." }, 503);
+  if (row.paid_at || row.status !== "ready") return json({ error: "This report is not available for checkout." }, 409);
+  if (!row.user_id) {
+    const { data: claimed, error } = await db.from("crq_reports").update({ user_id: user.id, email: user.email })
+      .eq("id", row.id).is("user_id", null).select("id").maybeSingle();
+    if (error) return json({ error: "Checkout is temporarily unavailable." }, 503);
+    if (!claimed) return json({ error: "Report ownership changed. Please reload." }, 409);
+  }
   const u = new URL(link);
   u.searchParams.set("client_reference_id", row.id);
   if (user.email) u.searchParams.set("prefilled_email", user.email);
@@ -361,17 +373,21 @@ async function confirm(req: Request, body: any) {
   if (sk) {
     const r = await fetch("https://api.stripe.com/v1/checkout/sessions/" + session, { headers: { Authorization: "Bearer " + sk } });
     const s = await r.json().catch(() => ({}));
-    if (r.ok && s.payment_status === "paid" && s.client_reference_id === row.id) {
-      const kitId = await setting("stripe_link_kit_id");
-      const kit = (kitId && s.payment_link === kitId) || (s.amount_total ?? 0) >= 10000;
-      const { data } = await db.from("crq_reports").update({
-        paid_at: new Date().toISOString(), stripe_session: session, plan: kit ? "kit" : "report",
-        email: s.customer_details?.email || row.email, ...(kit ? { setup_status: "requested" } : {}),
-      }).eq("id", row.id).select("*").single();
-      return json(publicReport(data, true));
+    if (r.ok && s.id === session && s.client_reference_id === row.id) {
+      const plan = await checkoutPlan(s, setting);
+      if (plan) {
+        const { data, error } = await db.from("crq_reports").update({
+          paid_at: new Date().toISOString(), stripe_session: session, plan,
+          email: row.email || s.customer_details?.email, ...(plan === "kit" ? { setup_status: "requested" } : {}),
+        }).eq("id", row.id).is("paid_at", null).select("*").maybeSingle();
+        if (error) return json({ error: "Payment confirmation is temporarily unavailable." }, 503);
+        if (data) return json(publicReport(data, true));
+        const { row: updated } = await loadOwned(req, row.id);
+        if (updated?.paid_at) return json(publicReport(updated, true));
+      }
     }
   }
-  if (!row.stripe_session) await db.from("crq_reports").update({ stripe_session: session }).eq("id", row.id);
+  if (!row.stripe_session) await db.from("crq_reports").update({ stripe_session: session }).eq("id", row.id).is("stripe_session", null).is("paid_at", null);
   return json({ ...publicReport({ ...row, stripe_session: session }, false), pending: true });
 }
 
