@@ -416,6 +416,7 @@ textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
 .primary{display:block;margin-top:18px;background:#1967d2;border-radius:12px;padding:15px;color:#fff;font-weight:700;font-size:18px;text-decoration:none;transition:transform 160ms cubic-bezier(.23,1,.32,1)}.primary:active{transform:scale(.97)}
 .primary:focus-visible{outline:3px solid #202124;outline-offset:4px}
 .tip{font-size:13px;color:#5f6368;margin:12px 0 0}
+#lovable-badge{display:none!important}
 </style>
 </head>
 <body>

@@ -307,3 +307,6 @@ main{max-width:1152px}
 .foot-bottom p{margin:0 0 12px}.foot-bottom a{color:var(--muted)}.foot-bottom a:hover{color:var(--ink)}
 .foot-fine{display:none}
 .doc .lede{color:var(--muted)}
+
+/* The dnaweb.ai host adds an editor badge to every page; customers should not see it. */
+#lovable-badge{display:none!important}
