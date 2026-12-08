@@ -2,6 +2,14 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/reviews/qr/vendor/fonts/:f",
+      "destination": "https://raw.githubusercontent.com/dnawebai/google-review-qr/b117e6445f8de19cfe6dc5529d0c17617e78d2c7/app/web/vendor/fonts/:f"
+    },
+    {
+      "source": "/reviews/qr/img/:f.jpg",
+      "destination": "https://raw.githubusercontent.com/dnawebai/google-review-qr/b117e6445f8de19cfe6dc5529d0c17617e78d2c7/app/web/img/:f.jpg"
+    },
+    {
       "source": "/reviews/qr/og.jpg",
       "destination": "https://raw.githubusercontent.com/dnawebai/google-review-qr/55f2f2ceaa16eb76d5ef61d323a9e6614efc0b5e/app/web/og.jpg"
     },
@@ -70,6 +78,24 @@
     },
     {
       "source": "/reviews/qr/vendor/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
+    },
+    {
+      "source": "/reviews/qr/vendor/fonts/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/reviews/qr/img/(.*).jpg",
       "headers": [
         {
           "key": "Cache-Control",
