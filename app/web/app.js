@@ -340,7 +340,7 @@
     $("resName").textContent = rep.name;
     if (rep.status !== "ready" || !rep.data) return openQueued(rep);
     $("growth").hidden = $("resultTools").hidden = false;
-    model = C.factsFromData(rep.name, rep.data, {});
+    model = C.factsFromData(rep.name, rep.data, { date: rep.created_at?.slice(0, 10) });
     $("resAddr").textContent = [model.address, model.websiteHost].filter(Boolean).join(" · ");
     $("resEyebrow").textContent = "Business performance audit · " + C.fmtDate(model.date).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
     paintPaid(); paintKpis(); paintGain(); paintReport(); paintOffers(); paintSetup();
@@ -397,10 +397,10 @@
   }
   function paintGain() {
     const m = model, rev = m.revenue;
-    const head = m.rating == null ? "First reviews" : rev.gap > 0 ? `+${k(rev.baseLow)} to +${k(rev.baseHigh)} / year` : "Protect your lead";
+    const head = m.rating == null ? "First reviews" : rev.gap > 0 ? `+${k(rev.baseLow)} to +${k(rev.baseHigh)} / year` : "Review and visibility opportunity";
     const note = m.rating == null ? "No Google rating yet: the first genuine reviews make the listing eligible for stars in search."
       : rev.gap > 0 ? `If ${esc(m.name)} reached ${rev.target.toFixed(1)}★, research shows +${rev.low}–${rev.high}% sales. Shown on an illustrative ${k(rev.base)} annual revenue; your own figure scales it.`
-      : `${m.rating.toFixed(1)}★ already meets the ${rev.target.toFixed(1)} target. The opportunity is review volume and visibility.`;
+      : `${m.rating.toFixed(1)}★ on Google. Track review volume, customer feedback and visibility.`;
     $("gain").innerHTML = `<div><h2>Potential gain</h2><div class="big">${head}</div><p>${note}</p></div>
       <div class="areas">${areas().map(([a, v, s]) => `<div class="area"><b>${esc(a)}</b><em>${esc(v)}</em><small>${esc(s)}</small></div>`).join("")}</div>`;
   }
@@ -418,7 +418,7 @@
         const page = doc?.querySelector(pageSelector);
         if (!page || !frame.clientWidth) return;
         doc.documentElement.style.overflow = "hidden";
-        if (scale) doc.documentElement.style.zoom = String(Math.min(1, frame.clientWidth / 850));
+        if (scale) doc.documentElement.style.zoom = String(Math.min(1, frame.clientWidth / 826));
         frame.style.height = Math.ceil(page.getBoundingClientRect().bottom + (scale ? 16 : 28)) + "px";
       } catch { /* The full customer page is also available through its direct link. */ }
     }
@@ -433,15 +433,33 @@
   }
   fitPreview($("reportFrame"), ".page", true);
   fitPreview($("phoneFrame"), "main", false);
+  function canExportReport() {
+    if (!isFull() || !model || C.validateReport(model).status === "RED") {
+      toast("This report needs evidence review before export.");
+      return false;
+    }
+    const doc = $("reportFrame").contentDocument;
+    if (!doc || !C.fitOnePage(doc)) {
+      toast("This report needs layout review before export.");
+      return false;
+    }
+    return true;
+  }
   function printReport() {
+    if (!canExportReport()) return;
     const w = window.open("", "_blank");
     if (!w) return toast("Allow pop-ups to print the report.");
     w.document.open(); w.document.write(C.reportDocument(model)); w.document.close();
-    w.document.title = C.reportFileName(model.name);
-    setTimeout(() => { C.fitOnePage(w.document); w.focus(); w.print(); }, 400);
+    w.document.title = C.reportFileName(model.name, model.date);
+    w.document.fonts.ready.then(() => {
+      if (C.fitOnePage(w.document)) { w.focus(); w.print(); }
+      else { w.close(); toast("This report needs layout review before export."); }
+    });
   }
   $("printReport").onclick = printReport;
-  $("dlReport").onclick = () => save(new Blob([C.reportDocument(model)], { type: "text/html" }), C.reportFileName(model.name) + ".html");
+  $("dlReport").onclick = () => {
+    if (canExportReport()) save(new Blob([C.reportDocument(model)], { type: "text/html" }), C.reportFileName(model.name, model.date) + ".html");
+  };
   function save(blob, name) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);

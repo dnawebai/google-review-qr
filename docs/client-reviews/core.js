@@ -12,8 +12,8 @@ const ClientReviews = (() => {
   const SCORE_KEYS = [
     ["local", "Local visibility"],
     ["onpage", "On-page SEO"],
-    ["speed", "Mobile speed"],
-    ["service", "Ordering & services"],
+    ["keywords", "Keyword content"],
+    ["service", "Online ordering or digital services"],
     ["reputation", "Reputation"]
   ];
 
@@ -80,12 +80,15 @@ const ClientReviews = (() => {
   }
   function benchmark(client, competitors) {
     const peers = (competitors || []).filter(c => num(c.rating) !== null);
-    const all = peers.concat([{ name: client.name, rating: client.rating, count: client.reviewCount, self: true }])
-      .filter(c => num(c.rating) !== null)
-      .sort((a, b) => b.rating - a.rating || (b.count || 0) - (a.count || 0));
-    const rank = all.findIndex(c => c.self) + 1;
     const higher = peers.filter(c => c.rating > client.rating).length;
-    return { rank: rank || null, total: all.length, higher, peers: peers.length, median: median(peers.map(p => p.rating)), medianCount: median(peers.map(p => p.count)) };
+    const tied = peers.filter(c => c.rating === client.rating).length;
+    const comparable = peers.length > 0 && num(client.rating) !== null;
+    return {
+      rank: comparable ? higher + 1 : null, total: peers.length + 1, peers: peers.length,
+      higher: comparable ? higher : null, tied: comparable ? tied : null,
+      lower: comparable ? peers.length - higher - tied : null,
+      median: median(peers.map(p => p.rating)), medianCount: median(peers.map(p => p.count)),
+    };
   }
   function scoreLocal(p) {
     let s = 0;
@@ -102,10 +105,6 @@ const ClientReviews = (() => {
     if (kind === "seo") return x >= 1 ? 5 : x >= 0.92 ? 4 : x >= 0.8 ? 3 : x >= 0.6 ? 2 : 1;
     return x >= 0.9 ? 5 : x >= 0.75 ? 4 : x >= 0.5 ? 3 : x >= 0.3 ? 2 : 1;
   }
-  function scoreService(p) {
-    if (p.hasTakeout == null && p.hasDelivery == null && p.hasDineIn == null) return p.website ? 3 : null;
-    return clamp(1 + (p.website ? 1 : 0) + (p.hasTakeout ? 1 : 0) + (p.hasDelivery ? 1 : 0) + (p.hasDineIn ? 1 : 0), 1, 5);
-  }
   function scoreReputation(rating, count, peerMedianCount) {
     if (num(rating) === null) return null;
     let s = rating >= 4.8 ? 5 : rating >= 4.6 ? 4 : rating >= 4.3 ? 3 : rating >= 4.0 ? 2 : 1;
@@ -118,7 +117,7 @@ const ClientReviews = (() => {
     return Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10;
   }
   function overallLabel(x) {
-    return x == null ? "Not tested" : x >= 4.3 ? "Strong" : x >= 3.4 ? "Moderate" : x >= 2.5 ? "Needs work" : "Weak";
+    return x == null ? "Not tested" : x >= 4.5 ? "Excellent" : x >= 4 ? "Good" : x >= 3 ? "Moderate" : x >= 2 ? "Weak" : "Poor";
   }
   function revenue(rating, target, baseline) {
     const t = num(target) ?? 4.9;
@@ -143,34 +142,51 @@ const ClientReviews = (() => {
   function actions(d) {
     const s = d.scores || {}, out = [];
     if (s.local != null && s.local < 4) out.push("complete the Google Business Profile (hours, phone, website and 10+ recent photos)");
-    if (s.onpage != null && s.onpage < 4) out.push("fix on-page basics" + (d.seoIssues && d.seoIssues.length ? " (" + d.seoIssues.slice(0, 3).join(", ") + ")" : "") + " and build local product and category pages");
+    if (s.onpage != null && s.onpage < 4) out.push("fix on-page basics" + (d.seoIssues && d.seoIssues.length ? " (" + d.seoIssues.slice(0, 3).join(", ") + ")" : "") + " and clarify the main services and service areas");
     if (s.speed != null && s.speed < 4) out.push("speed up the mobile site (compress images, defer heavy scripts)");
-    if (s.service != null && s.service < 4) out.push("list online ordering, takeout and delivery options on Google and the website");
+    if (/document|passport|паспорт|документ/i.test(d.categoryLabel + " " + d.name)) {
+      out.push("make appointment booking and required documents easy to find in each supported language");
+    } else if (s.service != null && s.service < 4) {
+      out.push("make the main customer action easy to find on the website");
+    }
     if (num(d.rating) === null || !d.reviewCount) out.push("start collecting the first genuine Google reviews with the in-store QR program");
     else {
       if (s.reputation != null && s.reputation < 4) out.push((d.reviewCount < 50 ? "grow review volume past 50 and " : "") + "reply to recent reviews and address recurring complaints");
       out.push("request genuine feedback from every customer with the in-store QR program");
     }
-    const t = out.join("; ");
-    return t.charAt(0).toUpperCase() + t.slice(1) + ".";
+    const t = out.slice(0, 5).join(". ").replace(/(^|\. )([a-z])/g, (_, p, x) => p + x.toUpperCase());
+    return t ? t + "." : "";
   }
 
   /* Build the full report model from raw facts gathered by the studio. */
   function buildReport(f) {
     const minReviews = num(f.minPeerReviews) ?? 15;
-    const competitors = (f.competitors || []).filter(c => c && c.name && num(c.rating) !== null && (c.count || 0) >= minReviews);
+    const seen = new Set([String(f.name).trim().toLowerCase()]);
+    const competitors = (f.competitors || []).filter(c => {
+      if (!c?.name?.trim() || num(c.rating) === null || c.rating < 1 || c.rating > 5 ||
+          !Number.isSafeInteger(c.count) || c.count < minReviews) return false;
+      const key = c.name.trim().toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
     const bm = benchmark({ name: f.name, rating: f.rating, reviewCount: f.reviewCount }, competitors);
     const scores = Object.assign({
-      local: scoreLocal(f),
+      local: f.website || f.phone || f.hasHours != null || f.photoCount != null ? scoreLocal(f) : null,
       onpage: scoreLighthouse(f.lighthouse && f.lighthouse.seo, "seo"),
+      keywords: null,
       speed: scoreLighthouse(f.lighthouse && f.lighthouse.performance, "perf"),
-      service: scoreService(f),
+      service: null,
       reputation: scoreReputation(f.rating, f.reviewCount, bm.medianCount)
     }, f.scoreOverrides || {});
     const d = Object.assign({}, f, { competitors, benchmark: bm, scores });
     d.seoOverall = overall(scores);
     d.seoLabel = overallLabel(d.seoOverall);
-    d.revenue = revenue(f.rating, f.target, f.baseline);
+    d.revenueEvidence = f.revenueEvidence === "luca-restaurants" &&
+      /bakery|restaurant|cafe|café|pizzeria|coffee shop/i.test(f.categoryLabel || "");
+    d.revenue = revenue(d.revenueEvidence ? f.rating : null, 4.9, 1250000);
+    d.currency = f.currency || placeOf(f.address).currency;
+    d.templateVersion = "DNA-WEB-AUDIT-1.0";
     d.summary = f.summaryOverride || summary(d);
     d.actions = f.actionsOverride || actions(d);
     return d;
@@ -179,10 +195,12 @@ const ClientReviews = (() => {
   /* City label ("Oakville, ON") and currency from a Google formatted address. */
   function placeOf(address) {
     const parts = String(address || "").split(",").map(s => s.trim()).filter(Boolean);
-    const country = parts.length > 1 ? parts[parts.length - 1] : "";
     const i = parts.findIndex(p => /^[A-Z]{2}(\s+[A-Z0-9][A-Z0-9 -]{2,9})?$/.test(p));
-    const city = i > 0 ? parts[i - 1] + ", " + parts[i].slice(0, 2) : parts.length > 2 ? parts[parts.length - 2] : "";
-    return { city, currency: /canada/i.test(country) ? "CAD" : /united states|usa/i.test(country) ? "USD" : "CAD", short: parts.filter(p => !/^(canada|usa|united states)$/i.test(p)).join(", ") };
+    const city = i > 0 ? parts[i - 1] + ", " + parts[i].slice(0, 2) : parts.length > 1 ? parts[parts.length - 2] : "";
+    const currencies = { CA: "CAD", US: "USD", GB: "GBP", BR: "BRL", UA: "UAH", AU: "AUD", NZ: "NZD", MX: "MXN", CH: "CHF", JP: "JPY", IN: "INR" };
+    const region = countryCode(address);
+    const eurozone = "AT BE BG HR CY EE FI FR DE GR IE IT LV LT LU MT NL PT SK SI ES".split(" ");
+    return { city, currency: currencies[region] || (eurozone.includes(region) ? "EUR" : null), short: parts.filter(p => !/^(canada|usa|united states)$/i.test(p)).join(", ") };
   }
 
   /* Raw collected data { f: listing, w: website audit, c: [[name, rating, count]] } -> report model.
@@ -190,40 +208,45 @@ const ClientReviews = (() => {
   function factsFromData(name, d, o) {
     o = o || {};
     const f = d.f || {}, w = d.w || { onpage: null, issues: [] }, c = d.c || [];
-    const date = o.date || new Date().toISOString().slice(0, 10);
-    const pretty = fmtDate(date).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
-    const brand = String(name).toLowerCase().split(/\s+/).slice(0, 2).join(" ");
-    const competitors = c.filter(([n]) => !String(n).toLowerCase().includes(brand)).map(([n, r, k]) => ({ name: n, rating: r, count: k }));
+    const date = o.date || (d.collectedAt || o.evidenceDate || "").slice(0, 10) || new Date().toISOString().slice(0, 10);
+    const evidenceDate = (d.collectedAt || o.evidenceDate || "").slice(0, 10) || null;
+    const competitors = c.map(([n, r, k]) => ({ name: n, rating: r, count: k }));
     const host = (() => { try { return new URL(f.website).hostname.replace(/^www\./, ""); } catch (e) { return ""; } })();
     const where = placeOf(f.address);
-    const local = Math.max(1, (f.website ? 1 : 0) + (f.phone ? 1 : 0) + (f.hours ? 1 : 0) + (f.unclaimed ? 0 : 1) + ((f.reviews || 0) >= 100 ? 1 : 0));
-    const service = Math.min(5, 1 + (f.website ? 1 : 0) + (w.shop ? 2 : 0) + (f.order_online ? 1 : 0));
+    const localSignals = [f.website, f.phone, f.hours, f.address, f.type && f.type !== "business"];
+    const local = f.address ? Math.max(1, localSignals.filter(Boolean).length) : null;
+    const websiteTested = w.status >= 200 && w.status < 300;
+    const keywords = websiteTested && Number.isInteger(w.keywordScore) ? w.keywordScore : null;
+    const service = websiteTested && Number.isInteger(w.serviceScore) ? w.serviceScore : null;
     const speed = num(w.speed) === null ? null : scoreLighthouse(w.speed, "perf");
     const issues = w.issues || [];
     const tested = ["Mobile speed", "backlinks", "organic traffic"].filter((x, i) => !(i === 0 && speed !== null));
     const x = {
-      date, name, placeId: f.place_id, review: f.place_id ? reviewFromPlaceId(f.place_id) : "",
-      address: where.short || f.address || "", city: o.city || where.city, currency: o.currency || where.currency,
-      website: f.website, websiteHost: host, rating: f.rating ?? null, reviewCount: f.reviews ?? 0,
+      date, name: f.title || name, placeId: f.place_id, review: f.place_id ? reviewFromPlaceId(f.place_id) : "",
+      address: f.address || "", city: o.city || where.city, currency: o.currency || where.currency,
+      website: f.website, websiteHost: host, rating: f.rating ?? null, reviewCount: f.reviews ?? null,
       categoryLabel: String(f.type || "business").toLowerCase(), competitors,
-      distribution: f.dist || null, distributionApprox: false,
-      distributionSource: f.dist ? "Google Maps star breakdown, all " + f.reviews + " reviews" : "Star breakdown not published for this listing",
-      distributionNote: f.dist ? "Exact Google star counts at the snapshot date." : "Google does not publish a star breakdown for this listing.",
-      seoIssues: issues,
-      scoreOverrides: Object.assign({ local, onpage: w.onpage ?? null, speed, service }, f.rating == null ? { reputation: 1 } : {}),
-      seoNote: (num(w.onpage) === null ? "Website could not be checked" : "On-page score from 10 homepage checks (" + (issues.length ? "failed: " + issues.join(", ") : "all passed") + ")") +
-        (speed !== null ? ". Mobile speed from Google PageSpeed (" + Math.round(w.speed) + "/100)" : "") + ". " + tested.join(", ").replace(/^./, m => m.toUpperCase()) + " not tested.",
+      distribution: f.dist || null, distributionApprox: !!f.distributionApprox,
+      distributionSource: f.distributionSource || (f.dist ? "Google review distribution" : "No verified star distribution"),
+      distributionNote: f.distributionNote || (f.dist ? "Snapshot of the Google listing." : "The available listing did not include star counts."),
+      distributionScope: f.distributionScope || (f.dist ? "population" : null),
+      revenueEvidence: o.revenueEvidence,
+      seoIssues: websiteTested ? issues : [],
+      scoreOverrides: { local, onpage: websiteTested ? w.onpage ?? null : null, speed, keywords, service },
+      seoNote: (websiteTested ? "Preliminary homepage and listing assessment." : "The homepage could not be assessed.")
+        + (speed !== null ? " Mobile PageSpeed: " + Math.round(w.speed) + "/100." : "")
+        + " " + tested.join(", ").replace(/^./, m => m.toUpperCase()) + " not tested.",
       sources: [
-        "Google Maps listing data" + (o.source ? " (" + o.source + ")" : "") + ", snapshot " + pretty,
-        (f.dist ? "Google Maps star breakdown, " : "Google Maps listing, ") + pretty,
-        "DNA WEB homepage audit of " + (host || "website") + (speed !== null ? " + Google PageSpeed" : "") + ", " + pretty,
-        "Michael Luca, HBS Working Paper 12-016, Yelp study"
+        { name: "Google listing and comparable listings" + (o.source ? " (" + o.source + ")" : ""), date: evidenceDate, url: f.maps || f.review },
+        { name: f.distributionSource || "Review distribution availability", date: evidenceDate },
+        { name: "DNA WEB homepage and listing assessment", date: evidenceDate, url: f.website },
+        ...(o.revenueEvidence === "luca-restaurants" ? [{ name: "Michael Luca, HBS Working Paper 12-016", url: "https://www.hbs.edu/faculty/Pages/item.aspx?num=41233" }] : []),
       ]
     };
     const r = buildReport(x);
     const b = r.benchmark;
     const area = (where.city || "local").split(",")[0];
-    r.peerNote = b.peers ? `${b.higher} of ${b.peers} competitors rate higher (Google Maps “${f.type || "category"}” search, ${area} area, 15+ reviews). Not a live Google Maps rank.` : "";
+    r.peerNote = b.rank ? `${b.higher} of ${b.peers} competitors rate higher (Google listing sample, ${area} area, 15+ reviews). This is a sample benchmark.` : "";
     return r;
   }
 
@@ -248,39 +271,89 @@ const ClientReviews = (() => {
 
   /* ---------- formatting ---------- */
   const fmtInt = n => (num(n) === null ? "–" : Math.round(n).toLocaleString("en-US"));
-  const fmtMoney = n => "$" + Math.round(n).toLocaleString("en-US");
-  const fmtK = n => "$" + Math.round(n / 1000) + "k";
   const fmtRating = r => (num(r) === null ? "–" : r.toFixed(1));
   const fmtPct = p => p.toFixed(1) + "%";
-  const fmtM = n => "$" + (n / 1e6).toFixed(3).replace(/0+$/, "").replace(/\.$/, "") + "M";
-  function fmtDate(iso) {
+  function fmtDate(iso, locale = "en-GB") {
     const d = new Date(iso + "T12:00:00Z");
-    return d.toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric", timeZone: "UTC" }).toUpperCase();
+    return d.toLocaleDateString(locale, { day: "2-digit", month: "long", year: "numeric", timeZone: "UTC" }).toUpperCase();
   }
 
   const DNA_MARK = '<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#2563eb"/><g transform="rotate(-35 32 32)"><g fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"><path d="M12 32c4-9 8-9 10 0s6 9 10 0 8-9 10 0 6 9 10 0"/><path d="M12 32c4 9 8 9 10 0s6-9 10 0 8 9 10 0 6-9 10 0"/></g><g stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".8"><path d="M16 27.5v9M27 27.5v9M37 27.5v9M48 27.5v9"/></g></g></svg>';
 
   const REPORT_CSS = `
 *{box-sizing:border-box}body{margin:0;background:#eef1f5;font:14px/1.45 Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#0f1b2d}
-.page{width:8.5in;min-height:11in;margin:16px auto;background:#fff;padding:.45in .5in .35in;box-shadow:0 2px 12px rgba(15,27,45,.12)}
-@page{size:letter;margin:0}@media print{body{background:#fff}.page{margin:0;box-shadow:none}}
+.page{width:210mm;min-height:297mm;margin:16px auto;background:#f8fafb;padding:8mm 11mm;box-shadow:0 2px 12px rgba(15,27,45,.12)}
+@page{size:A4 portrait;margin:0}@media print{body{background:#fff}.page{margin:0;box-shadow:none}}
 header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #e3e8ef;padding-bottom:12px}
 .brandbox{display:flex;gap:12px;align-items:center}.mark{width:46px;height:46px}.brandname{font-weight:800;font-size:25px;letter-spacing:-.02em;line-height:1}.brandsub{font-size:12.5px;color:#475569}
 .meta{text-align:right;font-size:12.5px;color:#475569;letter-spacing:.02em}.meta b{display:block;color:#2563eb;letter-spacing:.04em;font-size:12.5px}
-h1{font-size:40px;letter-spacing:-.035em;margin:14px 0 0;line-height:1.05}.addr{color:#475569;margin:2px 0 8px}.lede{font-weight:500;margin:0 0 14px;font-size:14.5px}
-.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}.card{border:1px solid #e3e8ef;border-radius:12px;padding:12px 16px}
-.kicker{font-size:11px;font-weight:700;letter-spacing:.04em;color:#334155;text-transform:uppercase}.big{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.1}.sub{color:#475569;font-size:12px}
+h1{overflow-wrap:anywhere;font-size:38px;letter-spacing:-.035em;margin:14px 0 0;line-height:1.05}.addr{color:#475569;margin:2px 0 8px}.lede{font-weight:500;margin:0 0 14px;font-size:14.5px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}.card{border:1px solid #e3e8ef;border-radius:12px;padding:12px 16px;background:#fff}
+.kicker{font-size:11px;font-weight:700;letter-spacing:.04em;color:#334155;text-transform:uppercase}.big{font-size:clamp(20px,4vw,34px);font-weight:800;letter-spacing:-.03em;line-height:1.1}.sub{color:#475569;font-size:12px}
 .green{color:#15803d}.amber{color:#d97706}.red{color:#dc2626}.blue{color:#2563eb}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}.box{border:1px solid #e3e8ef;border-radius:12px;padding:12px 16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}.box{border:1px solid #e3e8ef;border-radius:12px;padding:12px 16px;background:#fff}
 .box h2{font-size:17px;margin:0;display:flex;gap:10px;align-items:baseline}.box h2 span{color:#2563eb;font-size:13px}.note{font-size:11px;color:#64748b;margin-top:6px}
 .dist{display:grid;grid-template-columns:44px 1fr 44px 40px;align-items:center;gap:4px 10px;margin-top:6px}.bar{height:9px;background:#f1f5f9;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;border-radius:6px}.r{text-align:right}
-table{width:100%;border-collapse:collapse;margin-top:4px}td{padding:3px 6px}td.n{text-align:right}tr.me td{background:#e0ecff;color:#1d4ed8;font-weight:600}
-.seo{display:grid;grid-template-columns:1.1fr 1px 1fr;gap:18px}.seo .vr{background:#e3e8ef}.srow{display:grid;grid-template-columns:1fr 130px 30px;align-items:center;margin:5px 0}.pips{display:flex;gap:5px}.pips i{width:21px;height:10px;border-radius:3px;background:#f1f5f9}
+table{width:100%;border-collapse:collapse;margin-top:4px}td{padding:3px 6px;overflow-wrap:anywhere}.source-link{color:inherit;text-decoration:underline}.note{overflow-wrap:anywhere}.identity{display:flex;align-items:center;gap:12px}.clientmark{margin-left:auto;max-width:62px;max-height:42px;object-fit:contain}td.n{text-align:right}tr.me td{background:#e0ecff;color:#1d4ed8;font-weight:600}
+.seo{display:grid;grid-template-columns:1.1fr 1px 1fr;gap:18px}.seo .vr{background:#e3e8ef}.srow{display:grid;grid-template-columns:minmax(0,1fr) 98px 30px;align-items:center;margin:5px 0}.pips{display:flex;gap:5px}.pips i{width:15px;height:10px;border-radius:3px;background:#f1f5f9}
 .rev .hero{display:flex;justify-content:space-between;align-items:center;background:#e8f0fe;border-radius:10px;padding:10px 18px;margin:8px 0}.hero .pct{font-size:32px;font-weight:800;color:#2563eb;letter-spacing:-.02em}.hero .usd{font-size:26px;font-weight:800;color:#15803d;text-align:right}
 .cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 12px}.cols div:nth-child(3n){text-align:right}
 .ev h3{color:#2563eb;font-size:12.5px;letter-spacing:.03em;margin:4px 0}.ev p{font-size:11px;color:#475569;margin:2px 0}.src{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;font-size:11px;color:#475569}
 footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;margin-top:10px;padding-top:8px;font-size:12px;color:#475569}footer b{color:#0f1b2d}
 [contenteditable]:hover{outline:1px dashed #93c5fd}`;
+
+  function safeWebUrl(value) {
+    try {
+      const url = new URL(value);
+      return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : null;
+    } catch { return null; }
+  }
+
+  function validDistribution(d) {
+    const counts = d.distribution;
+    if (!Array.isArray(counts) || counts.length !== 5 ||
+        !counts.every(value => Number.isSafeInteger(value) && value >= 0)) return false;
+    const total = counts.reduce((sum, value) => sum + value, 0);
+    return !!d.distributionSource && total > 0 &&
+      (d.distributionScope === "sample" || (d.distributionScope === "population" && total === d.reviewCount));
+  }
+
+  function validateReport(d) {
+    const errors = [], limitations = [];
+    if (typeof d.name !== "string" || !d.name.trim() || typeof d.address !== "string" || !d.address.trim()) errors.push("Business name or address is missing.");
+    const time = Date.parse(d.date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || "") || !Number.isFinite(time) ||
+        new Date(time).toISOString().slice(0, 10) !== d.date) errors.push("Report date is invalid.");
+    if (d.rating != null && (!Number.isFinite(d.rating) || d.rating < 1 || d.rating > 5)) errors.push("Google rating is invalid.");
+    if (d.reviewCount != null && (!Number.isSafeInteger(d.reviewCount) || d.reviewCount < 0)) errors.push("Review count is invalid.");
+    if (d.distribution != null && !validDistribution(d)) errors.push("Review distribution does not reconcile with its documented scope.");
+    if (!Array.isArray(d.sources) || d.sources.length < 3) errors.push("Listing, reviews and SEO evidence records are required.");
+    for (const [key] of SCORE_KEYS) {
+      const score = d.scores?.[key];
+      if (score == null) limitations.push(key + " was not assessed.");
+      else if (!Number.isInteger(score) || score < 1 || score > 5) errors.push(key + " score is invalid.");
+    }
+    if (!d.benchmark.rank) limitations.push("No verified local benchmark.");
+    else if (d.benchmark.rank !== d.benchmark.higher + 1 ||
+      d.benchmark.higher + d.benchmark.tied + d.benchmark.lower !== d.benchmark.peers) {
+      errors.push("Peer benchmark does not reconcile.");
+    }
+    if (!d.distribution) limitations.push("No verified star distribution.");
+    if (!d.currency) limitations.push("Local currency was not resolved.");
+    else if (!/^[A-Z]{3}$/.test(d.currency)) errors.push("Currency is invalid.");
+    if (!d.website) limitations.push("Official website unavailable.");
+    if (overall(d.scores || {}) !== d.seoOverall) errors.push("SEO score does not reconcile.");
+    if (!d.seoComplete) limitations.push("SEO assessment is preliminary.");
+    if (d.revenueEvidence && JSON.stringify(d.revenue) !== JSON.stringify(revenue(d.rating))) {
+      errors.push("Financial scenario does not reconcile.");
+    }
+    if (d.revenueEvidence && (!d.sources?.[3] || !safeWebUrl(d.sources[3].url))) errors.push("Financial evidence is missing.");
+    if (d.rating == null || d.reviewCount == null) limitations.push("Google rating or review volume unavailable.");
+    if ((Array.isArray(d.sources) ? d.sources : []).some(s => !s || typeof s === "string" || !s.date || !safeWebUrl(s.url))) {
+      limitations.push("One or more evidence records lack a URL or collection date.");
+    }
+    return { status: errors.length ? "RED" : limitations.length ? "AMBER" : "GREEN", errors, limitations };
+  }
 
   function pips(v) {
     if (v == null) return '<div class="pips" aria-hidden="true">' + "<i></i>".repeat(5) + "</div>";
@@ -295,7 +368,7 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
     const o = opts || {};
     const edit = o.editable ? ' contenteditable="true"' : "";
     const b = d.benchmark, rev = d.revenue;
-    const dist = d.distribution || null;
+    const dist = validDistribution(d) ? d.distribution : null;
     const distTotal = dist ? dist.reduce((a, x) => a + (x || 0), 0) : 0;
     const colors = ["#15803d", "#15803d", "#e8930c", "#e8930c", "#dc2626"];
     let distRows = "";
@@ -304,70 +377,88 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
         const pct = (dist[i] || 0) / distTotal * 100;
         distRows += `<div>${5 - i} star</div><div class="bar"><i style="width:${pct.toFixed(1)}%;background:${colors[i]}"></i></div><div class="r">${Math.round(pct)}%</div><div class="r">${d.distributionApprox ? "~" : ""}${fmtInt(dist[i] || 0)}</div>`;
       }
-    } else distRows = d.distributionNote ? "" : '<div style="grid-column:1/-1" class="note">Star breakdown not available from Google. Add counts in the studio to show it.</div>';
-    const peers = (d.competitors || []).filter(c => (c.count || 0) >= (o.minPeerReviews ?? 15))
+    } else {
+      for (let star = 5; star >= 1; star--) distRows += `<div>${star} star</div><div class="bar"></div><div class="r">–</div><div class="r">–</div>`;
+    }
+    const peers = (d.competitors || []).slice()
       .sort((x, y) => y.rating - x.rating || (y.count || 0) - (x.count || 0)).slice(0, 5);
     const table = peers.map(c => `<tr><td>${esc(c.name)}</td><td class="n green">${fmtRating(c.rating)}</td><td class="n">${fmtInt(c.count)}</td></tr>`).join("")
       + `<tr class="me"><td>${esc(d.name)}</td><td class="n">${fmtRating(d.rating)}</td><td class="n">${fmtInt(d.reviewCount)}</td></tr>`;
     const seoRows = SCORE_KEYS.map(([k, label]) => `<div class="srow"><div>${label}</div>${pips(d.scores[k])}<div class="r">${d.scores[k] == null ? "n/t" : d.scores[k] + "/5"}</div></div>`).join("");
     const benchTone = b.rank && b.total ? (b.rank <= Math.ceil(b.total / 3) ? "green" : b.rank <= Math.ceil(b.total * 2 / 3) ? "amber" : "red") : "";
-    const revRows = rev.rows.map(r => `<div>${fmtMoney(r.base)}</div><div class="green">${fmtMoney(r.low)}–${fmtMoney(r.high)}</div><div>${fmtMoney(r.base + r.low)}–${fmtMoney(r.base + r.high)}</div>`).join("");
-    const sources = d.sources || [];
-    const srcHtml = sources.map((s, i) => `<div>[${i + 1}] ${esc(s)}</div>`).join("");
-    const revenueBlock = num(d.rating) === null ? `<p>No Google rating yet. The first 10–20 genuine reviews matter most: they make the listing eligible to show stars in search and give future customers a reason to choose it.</p>` : rev.gap > 0 ? `
+    const sources = Array.isArray(d.sources) ? d.sources.filter(Boolean) : [];
+    const number = new Intl.NumberFormat(d.locale || "en-CA");
+    const money = new Intl.NumberFormat(d.locale || "en-CA", { style: "currency", currency: /^[A-Z]{3}$/.test(d.currency || "") ? d.currency : "CAD", maximumFractionDigits: 0 });
+    const srcHtml = sources.map((s, i) => {
+      const source = typeof s === "string" ? { name: s } : s;
+      const label = esc([source.name, source.date].filter(Boolean).join(", "));
+      const url = safeWebUrl(source.url);
+      return `<div>[${i + 1}] ${url ? `<a class="source-link" href="${esc(url)}">${label}</a>` : label}</div>`;
+    }).join("");
+    const revRows = rev.rows.map(r => `<div>${money.format(r.base)}</div><div class="green">${money.format(r.low)}–${money.format(r.high)}</div><div>${money.format(r.base + r.low)}–${money.format(r.base + r.high)}</div>`).join("");
+    const hasScenario = d.revenueEvidence && /^[A-Z]{3}$/.test(d.currency || "") && rev.gap > 0;
+    const revenueBlock = hasScenario ? `
 <div class="hero"><div><div class="kicker blue">Rating-related sales uplift [4]</div><div class="pct">+${fmtPct(rev.low)} to +${fmtPct(rev.high)}</div></div>
-<div><div class="kicker r">Illustrative ${fmtM(rev.base)} baseline</div><div class="usd">+${fmtK(rev.baseLow)} to +${fmtK(rev.baseHigh)} / year</div><div class="sub r" style="color:#0f1b2d">Projected annual sales: ${fmtM(rev.base + rev.baseLow)}–${fmtM(rev.base + rev.baseHigh)}</div></div></div>
-<div class="cols kicker" style="margin-top:8px"><div>Current annual sales</div><div>Potential increase</div><div>Projected sales</div></div>
-<div class="cols">${revRows}</div>` : (d.reviewCount || 0) < 50 ? `<p>The ${fmtRating(d.rating)} rating already meets the ${rev.target.toFixed(1)} target, but it rests on only ${fmtInt(d.reviewCount)} reviews. Peers have a median of ${fmtInt(b.medianCount)}. The opportunity is volume: more genuine reviews make the rating credible to new customers and harder to move with a single bad review.</p>` : `<p>The Google rating is already at or above ${rev.target.toFixed(1)}. The opportunity is protecting it: keep review volume steady and reply to every review.</p>`;
+<div><div class="kicker r">Illustrative ${money.format(rev.base)} baseline · ${esc(d.currency)}</div><div class="usd">+${money.format(rev.baseLow)} to +${money.format(rev.baseHigh)} / year</div><div class="sub r">Projected annual sales: ${money.format(rev.base + rev.baseLow)}–${money.format(rev.base + rev.baseHigh)}</div></div></div>
+<div class="cols kicker"><div>Current annual sales</div><div>Potential increase</div><div>Projected sales</div></div>
+<div class="cols">${revRows}</div>` : `<div class="hero"><div><div class="kicker blue">Opportunity assessment</div><strong>${d.rating >= 4.9 ? "Maintain reputation and review volume" : "Track customer experience and service access"}</strong></div></div>
+<p>${/document|passport|паспорт|документ/i.test(d.categoryLabel + " " + d.name) ? "Measure appointment completion and clarify document requirements." : "Monitor recent feedback, response times and review volume."} ${d.currency ? "Local currency: " + esc(d.currency) + "." : ""}</p>`;
+    const financeNote = hasScenario
+      ? `Illustrative ${rev.gap.toFixed(1)}-star change × 5–9% per star (historical Yelp restaurant study). Actual revenue is unknown. Figures in ${esc(d.currency)}. The study does not forecast Google-specific sales.`
+      : "The available evidence does not support a revenue forecast.";
+    const logo = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(d.verifiedLogo || "") ? d.verifiedLogo : null;
     return `<div class="page">
 <header><div class="brandbox">${DNA_MARK}<div><div class="brandname">DNA WEB</div><div class="brandsub">Reputation intelligence</div></div></div>
-<div class="meta"><b>BUSINESS PERFORMANCE AUDIT</b>${esc(fmtDate(d.date))}${d.city ? " / " + esc(d.city.toUpperCase()) : ""}</div></header>
-<h1${edit}>${esc(d.name)}</h1>
-<div class="addr"${edit}>${esc([d.address, d.websiteHost].filter(Boolean).join(" · "))}</div>
+<div class="meta"><b>BUSINESS PERFORMANCE AUDIT</b>${esc(fmtDate(d.date, d.locale))}${d.city ? " / " + esc(d.city.toUpperCase()) : ""}</div></header>
+<div class="identity"><h1${edit}>${esc(d.name)}</h1>${logo ? `<img class="clientmark" src="${logo}" alt="">` : ""}</div>
+<div class="addr"${edit}>${esc([d.address, d.websiteHost, d.categoryLabel !== "business" ? d.categoryLabel : null].filter(Boolean).join(" · "))}</div>
 <p class="lede"${edit}>${esc(d.summary)}</p>
 <div class="cards">
-<div class="card"><div class="kicker">Google rating</div><div class="big">${fmtRating(d.rating)} / 5</div><div class="sub">${fmtInt(d.reviewCount)} Google reviews [1]</div></div>
-<div class="card"><div class="kicker">Local benchmark</div><div class="big ${benchTone}">${b.rank ? b.rank + " / " + b.total : "–"}</div><div class="sub">Nearby median: ${fmtRating(b.median)} [1]</div></div>
-<div class="card"><div class="kicker">SEO assessment</div><div class="big ${tone(d.seoOverall, 4.3, 3)}">${d.seoOverall == null ? "–" : d.seoOverall.toFixed(1) + " / 5"}</div><div class="sub">${esc(d.seoLabel)} · preliminary [3]</div></div>
+<div class="card"><div class="kicker">Google rating</div><div class="big">${d.rating == null ? "–" : new Intl.NumberFormat(d.locale || "en-CA", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(d.rating) + " / 5"}</div><div class="sub">${fmtInt(d.reviewCount)} Google reviews [1]</div></div>
+<div class="card"><div class="kicker">Local benchmark</div><div class="big ${benchTone}">${b.rank ? b.rank + " / " + b.total : "Not available"}</div><div class="sub">Nearby median: ${fmtRating(b.median)} [1]</div></div>
+<div class="card"><div class="kicker">SEO assessment</div><div class="big ${tone(d.seoOverall, 4.3, 3)}">${d.seoOverall == null ? "–" : d.seoOverall.toFixed(1) + " / 5"}</div><div class="sub">${esc(d.seoLabel)}${d.seoComplete ? "" : " · preliminary"} [3]</div></div>
 </div>
 <div class="grid2">
-<div class="box"><h2><span>01</span>Customer reviews</h2><div class="sub">${esc(d.distributionSource || "Google review sample")} [2]</div>
+<div class="box"><h2><span>01</span>Customer reviews</h2><div class="sub">${esc(d.distributionSource || "No verified star distribution")} [2]${distTotal ? " · " + number.format(distTotal) + " ratings" : ""}</div>
 <div class="dist">${distRows}</div><div class="note"${edit}>${esc(d.distributionNote || "Google does not publish exact star counts. Shares above come from the sample named, not from every Google review.")}</div></div>
 <div class="box"><h2><span>02</span>${esc(d.city ? d.city.split(",")[0] + " competitors" : "Nearby competitors")}</h2><div class="sub">Google rating / total reviews [1]</div>
-<table>${table}</table><div class="note">${d.peerNote ? esc(d.peerNote) : b.peers ? `${b.higher} of ${b.peers} nearby ${esc(d.categoryLabel || "similar")} businesses rate higher. Google Places sample within ${esc(d.radiusKm || 5)} km; not a live Google Maps rank.` : "No nearby peers found in Google Places."}</div></div>
+<table>${table}</table><div class="note">${d.peerNote ? esc(d.peerNote) : b.peers ? `${b.higher} of ${b.peers} nearby ${esc(d.categoryLabel || "similar")} businesses rate higher. Selected local comparison group. This is a sample benchmark.` : "No verified peer group was available for ranking."}</div></div>
 </div>
 <div class="box" style="margin-bottom:12px"><h2><span>03</span>Search engine optimization <small class="sub" style="margin-left:auto;font-weight:400">1 = poor / 5 = excellent</small></h2>
 <div class="seo"><div>${seoRows}</div><div class="vr"></div><div><div style="color:#2563eb;font-weight:700;margin-top:6px">Priority actions</div><p style="margin:4px 0"${edit}>${esc(d.actions)}</p>
 <p class="note">${esc(d.seoNote || "Backlinks and organic traffic not tested. Score is a preliminary public-facing assessment.")}</p></div></div></div>
-<div class="box rev"><h2><span>04</span>Revenue opportunity at ${rev.target.toFixed(1)} stars</h2>${revenueBlock}</div>
-<div class="ev"><h3>EVIDENCE &amp; LIMITATIONS</h3><p>${num(d.rating) === null ? "No revenue scenario: the business has no Google rating yet." : "Scenario only: " + rev.gap.toFixed(1) + " stars"}${num(d.rating) === null ? "" : " × 5–9% per star (historical Yelp restaurant research). Not a Google-specific forecast."} Actual ${esc(d.categoryLabel || "business")} revenue is unknown; all figures in ${esc(d.currency || "CAD")}.</p>
+<div class="box rev"><h2><span>04</span>${hasScenario ? "Revenue opportunity at 4.9 stars" : "Business opportunity"}</h2>${revenueBlock}</div>
+<div class="ev"><h3>EVIDENCE &amp; LIMITATIONS</h3><p>${financeNote}</p>
 <div class="src">${srcHtml}</div></div>
 <footer><div><b>DNA WEB</b> / dnaweb.ai</div><div>Evidence first, pressure never. · 1/1</div></footer>
 </div>`;
   }
   function reportDocument(d) {
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+    return `<!doctype html><html lang="${esc(d.locale || "en")}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>${esc(d.name)} — DNA WEB Business Performance Audit</title><style>${REPORT_CSS}</style></head><body>${reportBody(d)}<script>(${FIT_SOURCE})(document);addEventListener("beforeprint",()=>(${FIT_SOURCE})(document));</script></body></html>`;
   }
 
-  /* Scale the report so it always prints on one Letter page (96 px/in, 11 in tall). The page keeps
-     its full 8.5 in width: width and min-height are divided by the zoom, so text reflows wider. */
   function fitOnePage(doc) {
-    const p = doc.querySelector(".page"); if (!p) return 1;
-    const max = 1056 - 4;
-    const set = z => { p.style.zoom = z < 1 ? String(z) : ""; p.style.width = z < 1 ? "calc(8.5in / " + z + ")" : ""; p.style.minHeight = z < 1 ? "calc(11in / " + z + ")" : ""; };
-    const fits = z => { set(z); p.style.minHeight = ""; const h = p.getBoundingClientRect().height; set(z); return h <= max; };
-    if (fits(1)) { set(1); return 1; }
-    let lo = 0.5, hi = 1; /* largest zoom that still fits, to 0.5% */
-    for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
-    set(lo); return lo;
+    const page = doc.querySelector(".page");
+    if (!page) return 0;
+    const height = 297 * 96 / 25.4;
+    for (const scale of [1, 0.98, 0.96, 0.94, 0.92, 0.90]) {
+      page.style.zoom = String(scale);
+      page.style.width = `calc(210mm / ${scale})`;
+      page.style.minHeight = "0";
+      if (page.getBoundingClientRect().height < height - 2) {
+        page.style.minHeight = `calc((297mm - 1px) / ${scale})`;
+        return scale;
+      }
+    }
+    return 0;
   }
   const FIT_SOURCE = fitOnePage.toString();
 
   /* File name for a client's report: "<Business> - Business Performance Audit" (safe on every OS). */
-  function reportFileName(name) {
+  function reportFileName(name, date) {
     const n = String(name || "Client").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Client";
-    return n + " - Business Performance Audit";
+    return "DNA_WEB_" + n.replace(/ /g, "_") + "_Business_Performance_Audit" + (date ? "_" + date : "");
   }
 
   /* ---------- customer landing page (pre-selected 5 stars) ---------- */
@@ -572,6 +663,6 @@ ${googleG(718, 1090)}
 </svg>`;
   }
 
-  return { DEFAULT_BASE, DEFAULT_ACCENT, SCORE_KEYS, LANDING_SCRIPT, LANDING_SCRIPT_HASH, REPORT_CSS, esc, validReview, reviewFromPlaceId, slugify, validSlug, validColor, landingUrl, parseInput, median, benchmark, scoreLocal, scoreLighthouse, scoreService, scoreReputation, overall, overallLabel, revenue, summary, actions, buildReport, reportBody, reportDocument, fitOnePage, reportFileName, placeOf, countryCode, factsFromData, offers, SERVICES, landingHTML, qrMatrix, qrSVG, posterSVG, fmtDate };
+  return { DEFAULT_BASE, DEFAULT_ACCENT, SCORE_KEYS, LANDING_SCRIPT, LANDING_SCRIPT_HASH, REPORT_CSS, validateReport, esc, validReview, reviewFromPlaceId, slugify, validSlug, validColor, landingUrl, parseInput, median, benchmark, scoreLocal, scoreLighthouse, scoreReputation, overall, overallLabel, revenue, summary, actions, buildReport, reportBody, reportDocument, fitOnePage, reportFileName, placeOf, countryCode, factsFromData, offers, SERVICES, landingHTML, qrMatrix, qrSVG, posterSVG, fmtDate };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = ClientReviews;
