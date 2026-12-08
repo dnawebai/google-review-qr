@@ -2,6 +2,14 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/og.jpg",
+      "destination": "https://raw.githubusercontent.com/dnawebai/google-review-qr/55f2f2ceaa16eb76d5ef61d323a9e6614efc0b5e/app/web/og.jpg"
+    },
+    {
+      "source": "/apple-touch-icon.png",
+      "destination": "https://raw.githubusercontent.com/dnawebai/google-review-qr/55f2f2ceaa16eb76d5ef61d323a9e6614efc0b5e/app/web/apple-touch-icon.png"
+    },
+    {
       "source": "/r/:slug",
       "destination": "/api/r?slug=:slug"
     },
