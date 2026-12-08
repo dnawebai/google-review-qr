@@ -1,4 +1,4 @@
-// Hosted 5-star review page for each business: /r/<slug>.
+// Hosted review page for each business: /r/<slug>. Customers choose their own stars; every rating goes to Google.
 // Reads the page settings from the Supabase edge function and renders the same landing page as the QR studio.
 const C = require("../core.js");
 

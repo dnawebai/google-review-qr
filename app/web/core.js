@@ -229,7 +229,7 @@ const ClientReviews = (() => {
 
   /* Paid services matched to the weak areas of a report (prices in the report's currency). */
   const SERVICES = {
-    reviews: { title: "Review growth program", price: 97, unit: "/month", why: "More genuine 5-star reviews lift the rating, the local rank and conversions." },
+    reviews: { title: "Review growth program", price: 97, unit: "/month", why: "More genuine reviews lift the rating, the local rank and conversions." },
     onpage: { title: "Local SEO fixes", price: 490, unit: " one-time", why: "Fix titles, descriptions, headings and local schema so Google matches you to nearby searches." },
     local: { title: "Google Business Profile optimization", price: 290, unit: " one-time", why: "Complete hours, categories, photos, products and posts: the profile is the first thing customers see." },
     speed: { title: "Mobile speed optimization", price: 390, unit: " one-time", why: "Faster mobile pages keep visitors who arrive from Google Maps." },
@@ -370,10 +370,10 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
     return n + " - Business Performance Audit";
   }
 
-  /* ---------- customer landing page (pre-selected 5 stars) ---------- */
-  const LANDING_SCRIPT = `"use strict";(()=>{const r=[...document.querySelectorAll('input[name="rating"]')],c=document.getElementById("chosen"),t=document.getElementById("comment"),g=document.getElementById("go"),n=document.getElementById("tip");function paint(){const s=r.find(i=>i.checked)||r[4],v=Number(s.value);r.forEach(i=>i.parentElement.classList.toggle("on",Number(i.value)<=v));c.textContent=v+" / 5 selected";}r.forEach(i=>i.addEventListener("change",paint));paint();g.addEventListener("click",e=>{const x=t.value.trim();if(!x||!navigator.clipboard)return;e.preventDefault();const go=()=>{location.href=g.href;};navigator.clipboard.writeText(x).then(()=>{n.textContent="Comment copied. Paste it on Google.";setTimeout(go,800);},go);});})();`;
+  /* ---------- customer landing page: the customer picks any rating, every rating goes to Google ---------- */
+  const LANDING_SCRIPT = `"use strict";(()=>{const r=[...document.querySelectorAll('input[name="rating"]')],c=document.getElementById("chosen"),t=document.getElementById("comment"),g=document.getElementById("go"),n=document.getElementById("tip");function paint(){const s=r.find(i=>i.checked),v=s?Number(s.value):0;r.forEach(i=>i.parentElement.classList.toggle("on",Number(i.value)<=v));c.textContent=v?v+" / 5 selected":"No stars selected yet";}r.forEach(i=>i.addEventListener("change",paint));paint();g.addEventListener("click",e=>{const x=t.value.trim();if(!x||!navigator.clipboard)return;e.preventDefault();const go=()=>{location.href=g.href;};navigator.clipboard.writeText(x).then(()=>{n.textContent="Comment copied. Paste it on Google.";setTimeout(go,800);},go);});})();`;
 
-  const LANDING_SCRIPT_HASH = "DyoUyEjd8uz3Tw8kKQ+dbvbStVmAIJ1n295Sbn+FfnQ="; /* sha256 of LANDING_SCRIPT, checked by test.cjs */
+  const LANDING_SCRIPT_HASH = "fIaKL3lbW3vmUuUgDUunHAAkl1qUrcOfDDaAzJVEkwg="; /* sha256 of LANDING_SCRIPT, checked by test.cjs */
 
   function wordmarkHTML(name, accent) {
     const words = String(name).trim().split(/\s+/);
@@ -388,7 +388,7 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
     if (c.logoSvg) logo = c.logoSvg;
     else if (c.logoDataUri && /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(c.logoDataUri)) logo = `<img class="logo" src="${c.logoDataUri}" alt="${esc(c.name)}">`;
     else logo = wordmarkHTML(c.name, accent);
-    const stars = [1, 2, 3, 4, 5].map(v => `<label class="star"><input type="radio" name="rating" value="${v}" aria-label="${v} star${v > 1 ? "s" : ""}"${v === 5 ? " checked" : ""}><span aria-hidden="true">★</span></label>`).join("");
+    const stars = [1, 2, 3, 4, 5].map(v => `<label class="star"><input type="radio" name="rating" value="${v}" aria-label="${v} star${v > 1 ? "s" : ""}"><span aria-hidden="true">★</span></label>`).join("");
     return `<!doctype html>
 <html lang="en">
 <head>
@@ -423,11 +423,11 @@ textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
 <h1>${logo}</h1>
 <p class="lead"><strong>Your feedback helps ${esc(c.name)} <em>grow</em>.</strong><br>Every voice makes a difference!</p>
 <fieldset><legend>Rate your experience</legend><div class="choices">${stars}</div></fieldset>
-<p id="chosen" aria-live="polite">5 / 5 selected</p>
+<p id="chosen" aria-live="polite">No stars selected yet</p>
 <label class="c" for="comment">Optional comment</label>
 <textarea id="comment" maxlength="4000" placeholder="Write about your own experience"></textarea>
 <a id="go" class="primary" href="${esc(c.review)}" rel="noopener noreferrer">Post on Google</a>
-<p class="tip" id="tip">On Google, tap your stars and paste your comment to post.</p>
+<p class="tip" id="tip">Every rating, good or bad, goes to Google. On Google, tap your stars and paste your comment to post.</p>
 </main>
 <script>${LANDING_SCRIPT}</script>
 </body>

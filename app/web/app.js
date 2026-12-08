@@ -22,7 +22,7 @@
   }
   function show(view) {
     for (const v of ["start", "scan", "result", "mine"]) $(v).hidden = v !== view;
-    $("how").hidden = $("made").hidden = $("pricing").hidden = $("faq").hidden = view === "scan";
+    for (const id of ["gains", "fair", "how", "made", "pricing", "faq"]) { const el = $(id); if (el) el.hidden = view === "scan"; }
     if (view !== "scan") scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -254,7 +254,7 @@
   const STEPS = [
     "Reading your Google Maps link", "Finding the business on Google", "Checking rating and review volume",
     "Benchmarking competitors within 5 km", "Running 10 website SEO checks", "Testing mobile speed (Google PageSpeed)",
-    "Estimating your revenue opportunity", "Building your QR sign and 5-star page",
+    "Estimating your revenue opportunity", "Building your QR sign and review page",
   ];
   function countUp(el, to, dec = 0) {
     const t0 = performance.now(), dur = 900;
@@ -436,7 +436,7 @@
   let testRun = 0;
   async function runTest() {
     const run = ++testRun, url = landingUrl(), list = $("testList");
-    const steps = [["scan", "QR code scans"], ["url", "Opens " + url.replace(/^https?:\/\//, "")], ["page", "Review page is online"], ["stars", "5 stars pre-selected"], ["google", "“Post on Google” opens this business's review form"]];
+    const steps = [["scan", "QR code scans"], ["url", "Opens " + url.replace(/^https?:\/\//, "")], ["page", "Review page is online"], ["stars", "Customers choose 1 to 5 stars"], ["google", "“Post on Google” opens this business's review form"]];
     list.innerHTML = steps.map(([id, t]) => `<li id="t-${id}">${esc(t)}</li>`).join("");
     const mark = (id, ok, extra) => { const li = $("t-" + id); if (!li) return; li.className = ok ? "ok" : "bad"; if (extra) li.textContent += " · " + extra; };
     let allOk = true;
@@ -451,7 +451,7 @@
       const html = await r.text();
       if (run !== testRun) return;
       mark("page", r.ok);
-      mark("stars", /value="5" aria-label="5 stars" checked/.test(html));
+      mark("stars", /value="1" aria-label="1 star"/.test(html) && /value="5" aria-label="5 stars"/.test(html) && !/name="rating"[^>]*checked/.test(html));
       const placeOk = html.includes("writereview?placeid=" + encodeURIComponent(model.placeId || "")) || html.includes("writereview?placeid=" + (model.placeId || ""));
       mark("google", placeOk);
       allOk = allOk && r.ok && placeOk;
