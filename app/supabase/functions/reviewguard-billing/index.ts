@@ -8,7 +8,7 @@ const table = "crq_protect_accounts";
 const cors = {
   "Access-Control-Allow-Origin": "https://dnaweb.ai",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 const reply = (status: number, body: unknown) => Response.json(body, { status, headers: cors });
 const required = (name: string) => {
@@ -125,6 +125,10 @@ async function webhook(req: Request) {
 }
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  if (req.method === "GET" && new URL(req.url).pathname.endsWith("/availability")) {
+    return Response.json({ available: Deno.env.get("REVIEWGUARD_LIVE_CHECKOUT_ENABLED") === "1" },
+      { headers: { ...cors, "Cache-Control": "no-store" } });
+  }
   if (req.method !== "POST") return reply(405, { error: "POST required." });
   try {
     if (new URL(req.url).pathname.endsWith("/webhook")) return await webhook(req);

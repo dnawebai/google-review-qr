@@ -599,6 +599,17 @@
   $("copyLink").onclick = () => navigator.clipboard.writeText(landingUrl()).then(() => toast("Link copied: " + landingUrl()));
 
   /* ---------- buying ---------- */
+  async function showProtectCheckout() {
+    try {
+      const response = await fetch(SB + "/functions/v1/reviewguard-billing/availability");
+      if (!response.ok || (await response.json()).available !== true) return;
+      const button = $("protectPlan");
+      delete button.dataset.lead;
+      button.dataset.buy = "protect";
+      button.textContent = "Choose Protect";
+    } catch { /* The request form remains available if billing cannot be reached. */ }
+  }
+  showProtectCheckout();
   document.addEventListener("click", async e => {
     const b = e.target.closest("[data-buy]"); if (b) { e.preventDefault(); buy(b.dataset.buy, b); return; }
     const l = e.target.closest("[data-lead]"); if (l) { e.preventDefault(); askLead(l.dataset.lead); }
