@@ -435,7 +435,7 @@ textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
 `;
   }
 
-  /* ---------- printable QR poster (same layout as the Aveiro Bakery sign) ---------- */
+  /* ---------- printable QR poster (same layout as the Casa Cipriani New York example sign) ---------- */
   function qrMatrix(text, qrcodeLib) {
     const lib = qrcodeLib || (typeof qrcode !== "undefined" ? qrcode : null);
     if (!lib) throw Error("QR library missing");
