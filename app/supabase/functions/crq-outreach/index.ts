@@ -45,7 +45,9 @@ function same(a: string, b: string) {
   return d === 0;
 }
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-const randomToken = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, "0")).join("");
+// Google sometimes returns names with HTML entities ("Farm &amp; Table").
+const deEntity = (s: string) => s.replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"');
+const randomToken =() => Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, "0")).join("");
 
 /* ---------- 1. find local businesses on Google Maps ---------- */
 const FIELDS = ["places.id", "places.displayName", "places.formattedAddress", "places.rating", "places.userRatingCount",
@@ -72,7 +74,7 @@ async function search(query: string, pages: number, lang?: string): Promise<Plac
       if (p.businessStatus && p.businessStatus !== "OPERATIONAL") continue;
       const country = (p.addressComponents || []).find((c: any) => (c.types || []).includes("country"))?.shortText || "";
       out.push({
-        place_id: p.id, name: p.displayName?.text || "", type: p.primaryTypeDisplayName?.text || "", address: p.formattedAddress || "",
+        place_id: p.id, name: deEntity(p.displayName?.text || ""), type: p.primaryTypeDisplayName?.text || "", address: p.formattedAddress || "",
         country, rating: p.rating ?? null, reviews: p.userRatingCount ?? 0, website: p.websiteUri ?? null,
         phone: p.nationalPhoneNumber ?? null, maps: p.googleMapsUri,
       });

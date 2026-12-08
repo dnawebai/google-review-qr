@@ -41,7 +41,7 @@
       "faq.q5": "Como imprimo a placa?", "faq.a5": "Recebe um ficheiro pronto a imprimir. Imprima numa impressora normal ou numa gráfica, em A5 ou A4, e coloque-a junto à caixa, onde as pessoas esperam ou pagam.",
       "faq.q6": "E se não ficar satisfeito?", "faq.a6": "Envie um email para info@dnaweb.ai no prazo de 7 dias e devolvemos tudo, sem perguntas.",
       "foot.about": "Client Reviews QR ajuda negócios locais a receber mais avaliações honestas no Google dos clientes que já têm.",
-      "foot.product": "Produto", "foot.check": "Verificação grátis", "foot.company": "Empresa", "foot.contact": "Contacte-nos", "foot.mine": "Os meus relatórios", "foot.legal": "Legal", "foot.terms": "Termos de serviço", "foot.privacy": "Política de privacidade", "foot.refunds": "Política de reembolso",
+      "foot.dwabout": "Sobre a DNA WEB", "foot.security": "Segurança e confiança", "foot.founded": "Fundada por", "foot.product": "Produto", "foot.check": "Verificação grátis", "foot.company": "Empresa", "foot.contact": "Contacte-nos", "foot.mine": "Os meus relatórios", "foot.legal": "Legal", "foot.terms": "Termos de serviço", "foot.privacy": "Política de privacidade", "foot.refunds": "Política de reembolso",
       "foot.fine": "© 2026 DNA WEB. As verificações usam dados públicos do Google, a sua página inicial e o teste PageSpeed do Google. Os números são exemplos, não previsões. Nunca publicamos avaliações por si: os clientes escolhem as suas estrelas no Google. Google e Google Maps são marcas da Google LLC; este serviço não é afiliado à Google. Fotos: Unsplash.",
     },
     es: {
@@ -83,7 +83,7 @@
       "faq.q5": "¿Cómo imprimo el cartel?", "faq.a5": "Recibe un archivo listo para imprimir. Imprímalo en cualquier impresora o en una imprenta, en A5 o A4, y póngalo junto a la caja, donde la gente espera o paga.",
       "faq.q6": "¿Y si no quedo contento?", "faq.a6": "Escriba a info@dnaweb.ai en un plazo de 7 días y le devolvemos todo, sin preguntas.",
       "foot.about": "Client Reviews QR ayuda a los negocios locales a conseguir más reseñas honestas en Google de los clientes que ya tienen.",
-      "foot.product": "Producto", "foot.check": "Revisión gratis", "foot.company": "Empresa", "foot.contact": "Contáctenos", "foot.mine": "Mis informes", "foot.legal": "Legal", "foot.terms": "Términos del servicio", "foot.privacy": "Política de privacidad", "foot.refunds": "Política de reembolso",
+      "foot.dwabout": "Sobre DNA WEB", "foot.security": "Seguridad y confianza", "foot.founded": "Fundada por", "foot.product": "Producto", "foot.check": "Revisión gratis", "foot.company": "Empresa", "foot.contact": "Contáctenos", "foot.mine": "Mis informes", "foot.legal": "Legal", "foot.terms": "Términos del servicio", "foot.privacy": "Política de privacidad", "foot.refunds": "Política de reembolso",
       "foot.fine": "© 2026 DNA WEB. Las revisiones usan datos públicos de Google, su página de inicio y la prueba PageSpeed de Google. Las cifras son ejemplos, no previsiones. Nunca publicamos reseñas por usted: los clientes eligen sus estrellas en Google. Google y Google Maps son marcas de Google LLC; este servicio no está afiliado a Google. Fotos: Unsplash.",
     },
     fr: {
@@ -125,7 +125,7 @@
       "faq.q5": "Comment imprimer le panneau ?", "faq.a5": "Vous recevez un fichier prêt à imprimer. Imprimez-le sur n'importe quelle imprimante ou chez un imprimeur, en A5 ou A4, et posez-le près de la caisse, là où les gens attendent ou paient.",
       "faq.q6": "Et si je ne suis pas satisfait ?", "faq.a6": "Écrivez à info@dnaweb.ai sous 7 jours et nous vous remboursons intégralement, sans question.",
       "foot.about": "Client Reviews QR aide les commerces de proximité à obtenir plus d'avis Google honnêtes de la part des clients qu'ils ont déjà.",
-      "foot.product": "Produit", "foot.check": "Vérification gratuite", "foot.company": "Entreprise", "foot.contact": "Nous contacter", "foot.mine": "Mes rapports", "foot.legal": "Mentions légales", "foot.terms": "Conditions d'utilisation", "foot.privacy": "Politique de confidentialité", "foot.refunds": "Politique de remboursement",
+      "foot.dwabout": "À propos de DNA WEB", "foot.security": "Sécurité et confiance", "foot.founded": "Fondée par", "foot.product": "Produit", "foot.check": "Vérification gratuite", "foot.company": "Entreprise", "foot.contact": "Nous contacter", "foot.mine": "Mes rapports", "foot.legal": "Mentions légales", "foot.terms": "Conditions d'utilisation", "foot.privacy": "Politique de confidentialité", "foot.refunds": "Politique de remboursement",
       "foot.fine": "© 2026 DNA WEB. Les vérifications utilisent les données publiques de Google, votre page d'accueil et le test PageSpeed de Google. Les chiffres sont des exemples, pas des prévisions. Nous ne publions jamais d'avis à votre place : les clients choisissent leurs étoiles sur Google. Google et Google Maps sont des marques de Google LLC ; ce service n'est pas affilié à Google. Photos : Unsplash.",
     },
     de: {
@@ -167,7 +167,7 @@
       "faq.q5": "Wie drucke ich das Schild?", "faq.a5": "Sie erhalten eine druckfertige Datei. Drucken Sie sie auf jedem Bürodrucker oder in einer Druckerei, in A5 oder A4, und stellen Sie sie an die Kasse, wo Menschen warten oder bezahlen.",
       "faq.q6": "Was, wenn ich nicht zufrieden bin?", "faq.a6": "Schreiben Sie innerhalb von 7 Tagen an info@dnaweb.ai, und wir erstatten Ihnen den vollen Betrag, ohne Fragen.",
       "foot.about": "Client Reviews QR hilft lokalen Geschäften, mehr ehrliche Google-Bewertungen von den Kunden zu bekommen, die sie schon haben.",
-      "foot.product": "Produkt", "foot.check": "Kostenlose Prüfung", "foot.company": "Unternehmen", "foot.contact": "Kontakt", "foot.mine": "Meine Berichte", "foot.legal": "Rechtliches", "foot.terms": "Nutzungsbedingungen", "foot.privacy": "Datenschutz", "foot.refunds": "Erstattungsrichtlinie",
+      "foot.dwabout": "Über DNA WEB", "foot.security": "Sicherheit und Vertrauen", "foot.founded": "Gegründet von", "foot.product": "Produkt", "foot.check": "Kostenlose Prüfung", "foot.company": "Unternehmen", "foot.contact": "Kontakt", "foot.mine": "Meine Berichte", "foot.legal": "Rechtliches", "foot.terms": "Nutzungsbedingungen", "foot.privacy": "Datenschutz", "foot.refunds": "Erstattungsrichtlinie",
       "foot.fine": "© 2026 DNA WEB. Die Prüfungen nutzen öffentliche Google-Daten, Ihre Startseite und den PageSpeed-Test von Google. Zahlen sind Beispiele, keine Prognosen. Wir posten nie Bewertungen für Sie: Kunden wählen ihre Sterne selbst bei Google. Google und Google Maps sind Marken der Google LLC; dieser Dienst ist nicht mit Google verbunden. Fotos: Unsplash.",
     },
     uk: {
@@ -209,7 +209,7 @@
       "faq.q5": "Як надрукувати табличку?", "faq.a5": "Ви отримаєте файл, готовий до друку. Надрукуйте його на будь-якому принтері або в друкарні, у форматі A5 чи A4, і поставте біля каси, де люди чекають або платять.",
       "faq.q6": "А якщо мені не сподобається?", "faq.a6": "Напишіть на info@dnaweb.ai протягом 7 днів, і ми повністю повернемо кошти без зайвих питань.",
       "foot.about": "Client Reviews QR допомагає місцевим бізнесам отримувати більше чесних відгуків у Google від клієнтів, які в них уже є.",
-      "foot.product": "Продукт", "foot.check": "Безкоштовна перевірка", "foot.company": "Компанія", "foot.contact": "Зв'язатися з нами", "foot.mine": "Мої звіти", "foot.legal": "Правова інформація", "foot.terms": "Умови користування", "foot.privacy": "Політика конфіденційності", "foot.refunds": "Політика повернення коштів",
+      "foot.dwabout": "Про DNA WEB", "foot.security": "Безпека та довіра", "foot.founded": "Засновник", "foot.product": "Продукт", "foot.check": "Безкоштовна перевірка", "foot.company": "Компанія", "foot.contact": "Зв'язатися з нами", "foot.mine": "Мої звіти", "foot.legal": "Правова інформація", "foot.terms": "Умови користування", "foot.privacy": "Політика конфіденційності", "foot.refunds": "Політика повернення коштів",
       "foot.fine": "© 2026 DNA WEB. Перевірки використовують публічні дані Google, вашу головну сторінку й тест PageSpeed від Google. Цифри є прикладами, а не прогнозами. Ми ніколи не публікуємо відгуки за вас: клієнти самі обирають зірки в Google. Google і Google Maps є торговими марками Google LLC; цей сервіс не пов'язаний з Google. Фото: Unsplash.",
     },
     zh: {
@@ -251,7 +251,7 @@
       "faq.q5": "怎么打印牌子？", "faq.a5": "您会收到可直接打印的文件。用任何办公打印机或在打印店打印，A5 或 A4 均可，放在收银台旁边，也就是顾客等待或付款的地方。",
       "faq.q6": "如果我不满意怎么办？", "faq.a6": "7 天内发送邮件至 info@dnaweb.ai，我们将全额退款，不问理由。",
       "foot.about": "Client Reviews QR 帮助本地商家从现有顾客那里获得更多真实的 Google 评价。",
-      "foot.product": "产品", "foot.check": "免费检查", "foot.company": "公司", "foot.contact": "联系我们", "foot.mine": "我的报告", "foot.legal": "法律信息", "foot.terms": "服务条款", "foot.privacy": "隐私政策", "foot.refunds": "退款政策",
+      "foot.dwabout": "关于 DNA WEB", "foot.security": "安全与信任", "foot.founded": "创始人", "foot.product": "产品", "foot.check": "免费检查", "foot.company": "公司", "foot.contact": "联系我们", "foot.mine": "我的报告", "foot.legal": "法律信息", "foot.terms": "服务条款", "foot.privacy": "隐私政策", "foot.refunds": "退款政策",
       "foot.fine": "© 2026 DNA WEB。检查使用 Google 公开数据、您的网站首页以及 Google 的 PageSpeed 测试。数字仅为示例，并非预测。我们从不替您发布评价：顾客在 Google 上自行选择星级。Google 和 Google 地图是 Google LLC 的商标；本服务与 Google 无关联。照片：Unsplash。",
     },
   };
