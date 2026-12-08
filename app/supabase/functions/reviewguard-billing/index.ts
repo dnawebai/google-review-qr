@@ -74,6 +74,24 @@ async function checkout(stripe: Stripe, row: Account) {
   await update(row, { stripe_session: session.id });
   return reply(200, { url: session.url });
 }
+async function paidSubscription(stripe: Stripe, row: Account, sessionId: string) {
+  const session = await stripe.checkout.sessions.retrieve(sessionId);
+  if (session.id !== row.stripe_session || !session.livemode || session.status !== "complete" ||
+      session.mode !== "subscription" || session.payment_status !== "paid" ||
+      session.customer !== row.stripe_customer || session.client_reference_id !== row.report_id ||
+      session.metadata?.checkout_request !== row.checkout_request || typeof session.subscription !== "string")
+    return null;
+  return session.subscription;
+}
+async function synchronizeSubscription(stripe: Stripe, row: Account, id: string) {
+  const sub = await stripe.subscriptions.retrieve(id);
+  const item = sub.items.data[0];
+  const matches = sub.livemode && sub.customer === row.stripe_customer && sub.metadata.report_id === row.report_id &&
+    sub.metadata.checkout_request === row.checkout_request && !sub.items.has_more && sub.items.data.length === 1 &&
+    item?.quantity === 1 && approvedPrice(item.price);
+  return await update(row, { stripe_subscription: id, subscription_status: sub.status, active: matches && sub.status === "active" });
+}
+
 async function webhook(req: Request) {
   const signature = req.headers.get("stripe-signature");
   if (!signature) return reply(400, { error: "Signature required." });
@@ -98,19 +116,11 @@ async function webhook(req: Request) {
         throw new Error("Checkout persistence pending");
       return reply(200, { received: true });
     }
-    const session = await stripe.checkout.sessions.retrieve(obj.id);
-    if (!session.livemode || session.status !== "complete" || session.mode !== "subscription" ||
-        session.payment_status !== "paid" || session.customer !== row.stripe_customer ||
-        session.client_reference_id !== row.report_id || session.metadata?.checkout_request !== row.checkout_request ||
-        typeof session.subscription !== "string") return reply(200, { received: true });
-    id = session.subscription;
+    const subscription = await paidSubscription(stripe, row, obj.id);
+    if (!subscription) return reply(200, { received: true });
+    id = subscription;
   } else if (row.stripe_subscription !== id) return reply(200, { received: true });
-  const sub = await stripe.subscriptions.retrieve(id);
-  const item = sub.items.data[0];
-  const matches = sub.livemode && sub.customer === row.stripe_customer && sub.metadata.report_id === row.report_id &&
-    sub.metadata.checkout_request === row.checkout_request && !sub.items.has_more && sub.items.data.length === 1 &&
-    item?.quantity === 1 && approvedPrice(item.price);
-  await update(row, { stripe_subscription: id, subscription_status: sub.status, active: matches && sub.status === "active" });
+  await synchronizeSubscription(stripe, row, id);
   return reply(200, { received: true });
 }
 Deno.serve(async req => {
@@ -135,8 +145,15 @@ Deno.serve(async req => {
         { onConflict: "report_id", ignoreDuplicates: true });
       if (error) throw new Error("Could not initialize account");
     }
-    const row = await single(db.from(table).select().eq("report_id", body.report_id).eq("owner_id", user.id).maybeSingle());
-    if (body.action === "status") return reply(200, { active: row?.active ?? false, status: row?.subscription_status ?? "none" });
+    let row = await single(db.from(table).select().eq("report_id", body.report_id).eq("owner_id", user.id).maybeSingle());
+    if (body.action === "status") {
+      if (row?.stripe_session && !row.stripe_subscription) {
+        const stripe = stripeClient();
+        const subscription = await paidSubscription(stripe, row, row.stripe_session);
+        if (subscription) row = await synchronizeSubscription(stripe, row, subscription);
+      }
+      return reply(200, { active: row?.active ?? false, status: row?.subscription_status ?? "none" });
+    }
     if (!row) return reply(409, { error: "Account ownership requires reconciliation." });
     return await checkout(stripeClient(), row);
   } catch { return reply(503, { error: "Billing temporarily unavailable. Retry shortly." }); }
