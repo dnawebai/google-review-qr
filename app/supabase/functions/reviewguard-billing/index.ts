@@ -12,7 +12,7 @@ const cors = {
 };
 const reply = (status: number, body: unknown) => Response.json(body, { status, headers: cors });
 const required = (name: string) => {
-  const value = Deno.env.get(name);
+  const value = Deno.env.get(name)?.trim();
   if (!value) throw new Error("Missing billing configuration");
   return value;
 };
@@ -77,19 +77,10 @@ async function checkout(stripe: Stripe, row: Account) {
 async function webhook(req: Request) {
   const signature = req.headers.get("stripe-signature");
   if (!signature) return reply(400, { error: "Signature required." });
-  if (!Deno.env.get("REVIEWGUARD_STRIPE_RESTRICTED_KEY")?.startsWith("rk_live_") ||
-      !Deno.env.get("REVIEWGUARD_STRIPE_WEBHOOK_SECRET")?.startsWith("whsec_")) {
-    console.error("Protect webhook configuration", {
-      liveKeyConfigured: Deno.env.get("REVIEWGUARD_STRIPE_RESTRICTED_KEY")?.startsWith("rk_live_") === true,
-      signingSecretConfigured: Deno.env.get("REVIEWGUARD_STRIPE_WEBHOOK_SECRET")?.startsWith("whsec_") === true,
-    });
-    throw new Error("Webhook configuration incomplete");
-  }
-  const stripe = stripeClient();
   const signingSecret = required("REVIEWGUARD_STRIPE_WEBHOOK_SECRET");
   let event: Stripe.Event;
   try {
-    event = await stripe.webhooks.constructEventAsync(await req.text(), signature, signingSecret,
+    event = await Stripe.webhooks.constructEventAsync(await req.text(), signature, signingSecret,
       300, Stripe.createSubtleCryptoProvider());
   } catch { return reply(400, { error: "Invalid signature." }); }
   if (!event.livemode) return reply(400, { error: "Live event required." });
@@ -99,6 +90,7 @@ async function webhook(req: Request) {
   if (typeof obj.customer !== "string") return reply(200, { received: true });
   const row = await single(db.from(table).select().eq("stripe_customer", obj.customer).maybeSingle());
   if (!row) return reply(200, { received: true });
+  const stripe = stripeClient();
   let id = obj.id;
   if (completed) {
     if (obj.id !== row.stripe_session) {
