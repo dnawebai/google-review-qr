@@ -12,34 +12,8 @@ const date = (file.match(/(\d{4}-\d{2}-\d{2})/) || [])[1] || new Date().toISOStr
 const data = JSON.parse(fs.readFileSync(file, "utf8"));
 const pretty = C.fmtDate(date).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
 
-function facts(name, { f, w, c }) {
-  const brand = name.toLowerCase().split(/\s+/).slice(0, 2).join(" ");
-  const competitors = c.filter(([n]) => !n.toLowerCase().includes(brand)).map(([n, r, k]) => ({ name: n, rating: r, count: k }));
-  const host = (() => { try { return new URL(f.website).hostname.replace(/^www\./, ""); } catch { return ""; } })();
-  const local = Math.max(1, (f.website ? 1 : 0) + (f.phone ? 1 : 0) + (f.hours ? 1 : 0) + (f.unclaimed ? 0 : 1) + ((f.reviews || 0) >= 100 ? 1 : 0));
-  const service = Math.min(5, 1 + (f.website ? 1 : 0) + (w.shop ? 2 : 0) + (f.order_online ? 1 : 0));
-  const x = {
-    date, name, placeId: f.place_id, review: C.reviewFromPlaceId(f.place_id),
-    address: f.address.replace(/,\s*Canada$/, ""), city: "Oakville, ON", currency: "CAD",
-    website: f.website, websiteHost: host, rating: f.rating, reviewCount: f.reviews ?? 0,
-    categoryLabel: f.type.toLowerCase(), competitors,
-    distribution: f.dist, distributionApprox: false,
-    distributionSource: f.dist ? "Google Maps star breakdown, all " + f.reviews + " reviews" : "Star breakdown not published for this listing",
-    distributionNote: f.dist ? "Exact Google star counts at the snapshot date." : "Google does not show a star breakdown for this listing.",
-    seoIssues: w.issues,
-    scoreOverrides: { local, onpage: w.onpage, speed: null, service, ...(f.rating == null ? { reputation: 1 } : {}) },
-    seoNote: "On-page score from 10 homepage checks (" + (w.issues.length ? "failed: " + w.issues.join(", ") : "all passed") + "). Mobile speed, backlinks and organic traffic not tested.",
-    sources: [
-      "Google Maps listing data (via SerpApi), snapshot " + pretty,
-      (f.dist ? "Google Maps star breakdown, " : "Google Maps listing, ") + pretty,
-      "DNA WEB homepage audit of " + (host || "website") + ", " + pretty,
-      "Michael Luca, HBS Working Paper 12-016, Yelp study"
-    ]
-  };
-  const r = C.buildReport(x);
-  const b = r.benchmark;
-  r.peerNote = b.peers ? `${b.higher} of ${b.peers} competitors rate higher (Google Maps “${f.type}” search, Oakville area, 15+ reviews). Not a live Google Maps rank.` : "";
-  return r;
+function facts(name, d) {
+  return C.factsFromData(name, d, { date, source: "via SerpApi" });
 }
 
 (async () => {

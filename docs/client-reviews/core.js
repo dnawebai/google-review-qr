@@ -28,7 +28,7 @@ const ClientReviews = (() => {
     return typeof id === "string" && /^[A-Za-z0-9_-]{5,256}$/.test(id) ? "https://search.google.com/local/writereview?placeid=" + id : null;
   }
   function slugify(name) {
-    return String(name || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    return String(name || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
       .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "client";
   }
   function validSlug(s) { return typeof s === "string" && /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/.test(s); }
@@ -174,6 +174,76 @@ const ClientReviews = (() => {
     d.summary = f.summaryOverride || summary(d);
     d.actions = f.actionsOverride || actions(d);
     return d;
+  }
+
+  /* City label ("Oakville, ON") and currency from a Google formatted address. */
+  function placeOf(address) {
+    const parts = String(address || "").split(",").map(s => s.trim()).filter(Boolean);
+    const country = parts.length > 1 ? parts[parts.length - 1] : "";
+    const i = parts.findIndex(p => /^[A-Z]{2}(\s+[A-Z0-9][A-Z0-9 -]{2,9})?$/.test(p));
+    const city = i > 0 ? parts[i - 1] + ", " + parts[i].slice(0, 2) : parts.length > 2 ? parts[parts.length - 2] : "";
+    return { city, currency: /canada/i.test(country) ? "CAD" : /united states|usa/i.test(country) ? "USD" : "CAD", short: parts.filter(p => !/^(canada|usa|united states)$/i.test(p)).join(", ") };
+  }
+
+  /* Raw collected data { f: listing, w: website audit, c: [[name, rating, count]] } -> report model.
+     Shared by the batch builder, the studio and the online app. */
+  function factsFromData(name, d, o) {
+    o = o || {};
+    const f = d.f || {}, w = d.w || { onpage: null, issues: [] }, c = d.c || [];
+    const date = o.date || new Date().toISOString().slice(0, 10);
+    const pretty = fmtDate(date).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
+    const brand = String(name).toLowerCase().split(/\s+/).slice(0, 2).join(" ");
+    const competitors = c.filter(([n]) => !String(n).toLowerCase().includes(brand)).map(([n, r, k]) => ({ name: n, rating: r, count: k }));
+    const host = (() => { try { return new URL(f.website).hostname.replace(/^www\./, ""); } catch (e) { return ""; } })();
+    const where = placeOf(f.address);
+    const local = Math.max(1, (f.website ? 1 : 0) + (f.phone ? 1 : 0) + (f.hours ? 1 : 0) + (f.unclaimed ? 0 : 1) + ((f.reviews || 0) >= 100 ? 1 : 0));
+    const service = Math.min(5, 1 + (f.website ? 1 : 0) + (w.shop ? 2 : 0) + (f.order_online ? 1 : 0));
+    const speed = num(w.speed) === null ? null : scoreLighthouse(w.speed, "perf");
+    const issues = w.issues || [];
+    const tested = ["Mobile speed", "backlinks", "organic traffic"].filter((x, i) => !(i === 0 && speed !== null));
+    const x = {
+      date, name, placeId: f.place_id, review: f.place_id ? reviewFromPlaceId(f.place_id) : "",
+      address: where.short || f.address || "", city: o.city || where.city, currency: o.currency || where.currency,
+      website: f.website, websiteHost: host, rating: f.rating ?? null, reviewCount: f.reviews ?? 0,
+      categoryLabel: String(f.type || "business").toLowerCase(), competitors,
+      distribution: f.dist || null, distributionApprox: false,
+      distributionSource: f.dist ? "Google Maps star breakdown, all " + f.reviews + " reviews" : "Star breakdown not published for this listing",
+      distributionNote: f.dist ? "Exact Google star counts at the snapshot date." : "Google does not publish a star breakdown for this listing.",
+      seoIssues: issues,
+      scoreOverrides: Object.assign({ local, onpage: w.onpage ?? null, speed, service }, f.rating == null ? { reputation: 1 } : {}),
+      seoNote: (num(w.onpage) === null ? "Website could not be checked" : "On-page score from 10 homepage checks (" + (issues.length ? "failed: " + issues.join(", ") : "all passed") + ")") +
+        (speed !== null ? ". Mobile speed from Google PageSpeed (" + Math.round(w.speed) + "/100)" : "") + ". " + tested.join(", ").replace(/^./, m => m.toUpperCase()) + " not tested.",
+      sources: [
+        "Google Maps listing data" + (o.source ? " (" + o.source + ")" : "") + ", snapshot " + pretty,
+        (f.dist ? "Google Maps star breakdown, " : "Google Maps listing, ") + pretty,
+        "DNA WEB homepage audit of " + (host || "website") + (speed !== null ? " + Google PageSpeed" : "") + ", " + pretty,
+        "Michael Luca, HBS Working Paper 12-016, Yelp study"
+      ]
+    };
+    const r = buildReport(x);
+    const b = r.benchmark;
+    const area = (where.city || "local").split(",")[0];
+    r.peerNote = b.peers ? `${b.higher} of ${b.peers} competitors rate higher (Google Maps “${f.type || "category"}” search, ${area} area, 15+ reviews). Not a live Google Maps rank.` : "";
+    return r;
+  }
+
+  /* Paid services matched to the weak areas of a report (prices in the report's currency). */
+  const SERVICES = {
+    reviews: { title: "Review growth program", price: 97, unit: "/month", why: "More genuine 5-star reviews lift the rating, the local rank and conversions." },
+    onpage: { title: "Local SEO fixes", price: 490, unit: " one-time", why: "Fix titles, descriptions, headings and local schema so Google matches you to nearby searches." },
+    local: { title: "Google Business Profile optimization", price: 290, unit: " one-time", why: "Complete hours, categories, photos, products and posts: the profile is the first thing customers see." },
+    speed: { title: "Mobile speed optimization", price: 390, unit: " one-time", why: "Faster mobile pages keep visitors who arrive from Google Maps." },
+    service: { title: "Website ordering & booking upgrade", price: 990, unit: " one-time", why: "Let customers order, book or buy online from the profile and the website." }
+  };
+  function offers(r) {
+    const s = r.scores || {}, out = [];
+    const add = (k, score) => out.push(Object.assign({ key: k, score }, SERVICES[k]));
+    if (num(r.rating) === null || (r.revenue && r.revenue.gap > 0) || (r.reviewCount || 0) < 100) add("reviews", s.reputation);
+    if (s.onpage == null || s.onpage < 4) add("onpage", s.onpage);
+    if (s.local != null && s.local < 5) add("local", s.local);
+    if (s.speed == null || s.speed < 4) add("speed", s.speed);
+    if (s.service != null && s.service < 4) add("service", s.service);
+    return out;
   }
 
   /* ---------- formatting ---------- */
@@ -331,19 +401,19 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
 <style>
 :root{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#202124;background:#f7f8fa}
 *{box-sizing:border-box}body{margin:0;padding:24px 16px}
-main{max-width:440px;margin:4vh auto;padding:28px 24px;background:#fff;border:1px solid #dadce0;border-radius:24px;text-align:center}
+main{max-width:440px;margin:4vh auto;padding:clamp(20px,6vw,28px) clamp(14px,5vw,24px);background:#fff;border:1px solid #dadce0;border-radius:24px;text-align:center}
 h1{margin:4px 0 14px;font-size:inherit}.logo{display:block;width:min(260px,90%);max-height:150px;height:auto;margin:auto;object-fit:contain}
 .wm{display:flex;flex-direction:column;align-items:center;line-height:1}.wm1{font:italic 700 clamp(40px,13vw,64px)/1.05 "Snell Roundhand","Segoe Script","Brush Script MT","Dancing Script",cursive}.wm2{font:600 clamp(34px,11vw,54px)/1.1 system-ui,sans-serif}
 .lead{font-size:18px;margin:0 0 18px}.lead strong{font-weight:700}
 fieldset{border:0;margin:0;padding:0}legend{font-weight:700;font-size:19px;margin:0 auto 6px}
-.choices{display:flex;justify-content:center;gap:6px}.star{position:relative;cursor:pointer}
-.star input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.star span{font-size:52px;line-height:1.2;color:#d5d9de;transition:color .15s}
+.choices{display:flex;justify-content:center;gap:clamp(0px,1.5vw,6px)}.star{position:relative;cursor:pointer}
+.star input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.star span{display:inline-block;font-size:clamp(36px,11vw,52px);line-height:1.2;color:#d5d9de;transition:color 150ms ease,transform 160ms cubic-bezier(.23,1,.32,1)}.star:active span{transform:scale(.9)}
 .star.on span{color:${accent}}.star input:focus-visible+span{outline:3px solid #1967d2;border-radius:6px}
 #chosen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 label.c{display:block;text-align:left;font-weight:700;font-size:18px;margin:22px 0 8px}
 textarea{display:block;width:100%;min-height:96px;font:inherit;border:1px solid #bdc1c6;border-radius:12px;padding:12px;resize:vertical}
 textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
-.primary{display:block;margin-top:18px;background:#1967d2;border-radius:12px;padding:15px;color:#fff;font-weight:700;font-size:18px;text-decoration:none}
+.primary{display:block;margin-top:18px;background:#1967d2;border-radius:12px;padding:15px;color:#fff;font-weight:700;font-size:18px;text-decoration:none;transition:transform 160ms cubic-bezier(.23,1,.32,1)}.primary:active{transform:scale(.97)}
 .primary:focus-visible{outline:3px solid #202124;outline-offset:4px}
 .tip{font-size:13px;color:#5f6368;margin:12px 0 0}
 </style>
@@ -390,8 +460,40 @@ textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
     const m = qrMatrix(text, qrcodeLib), n = m.length + 8;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${n * 10}" height="${n * 10}" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><rect width="${n}" height="${n}" fill="#fff"/><path fill="#000" d="${qrPath(m, 4, 4, m.length)}"/></svg>`;
   }
-  const MAPLE = [[0, -1], [.13, -.76], [.27, -.84], [.21, -.38], [.46, -.62], [.52, -.49], [.74, -.55], [.66, -.3], [.78, -.24], [.46, .06], [.53, .23], [.06, .16], [.07, .62], [-.07, .62], [-.06, .16], [-.53, .23], [-.46, .06], [-.78, -.24], [-.66, -.3], [-.74, -.55], [-.52, -.49], [-.46, -.62], [-.21, -.38], [-.27, -.84], [-.13, -.76]];
-  function maple(cx, cy, s) { return "M" + MAPLE.map(([x, y]) => (cx + x * s).toFixed(1) + " " + (cy + y * s).toFixed(1)).join("L") + "Z"; }
+  function star5(cx, cy, r) { const p = []; for (let i = 0; i < 10; i++) { const a = Math.PI / 5 * i - Math.PI / 2, d = i % 2 ? r * .45 : r; p.push((cx + d * Math.cos(a)).toFixed(1) + " " + (cy + d * Math.sin(a)).toFixed(1)); } return "M" + p.join("L") + "Z"; }
+  /* ISO 3166 code ("US", "CA", "BR") from the last part of a Google formatted address.
+     Google writes the country in English ("USA", "Canada", "Brazil"); local spellings are covered too. */
+  const COUNTRY_ALIAS = { usa: "US", "united states of america": "US", "u.s.a.": "US", uk: "GB", "great britain": "GB", england: "GB", scotland: "GB", wales: "GB", "northern ireland": "GB", uae: "AE", brasil: "BR", espana: "ES", mexico: "MX", deutschland: "DE", italia: "IT", nederland: "NL", belgique: "BE", belgie: "BE", schweiz: "CH", suisse: "CH", svizzera: "CH", osterreich: "AT", sverige: "SE", norge: "NO", danmark: "DK", suomi: "FI", polska: "PL", ellada: "GR", turkiye: "TR", "south korea": "KR", "korea": "KR", "czechia": "CZ", "czech republic": "CZ", "hong kong": "HK", "ivory coast": "CI", "cote d'ivoire": "CI", russia: "RU", vietnam: "VN", "viet nam": "VN" };
+  let regionNames = null;
+  const fold = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  function countryCode(address) {
+    const parts = String(address || "").split(",").map(s => s.trim()).filter(Boolean);
+    const tail = String(parts[parts.length - 1] || "").split(/\s+-\s+/);
+    if (parts.length < 2 && tail.length < 2) return null;
+    const last = tail[tail.length - 1].replace(/^\d[\d -]*\s+|\s+\d[\d -]*$/g, "");
+    const key = fold(last);
+    if (COUNTRY_ALIAS[key]) return COUNTRY_ALIAS[key];
+    if (!regionNames && typeof Intl !== "undefined" && Intl.DisplayNames) {
+      regionNames = {};
+      const dn = new Intl.DisplayNames(["en"], { type: "region" });
+      for (let a = 65; a < 91; a++) for (let b = 65; b < 91; b++) {
+        const code = String.fromCharCode(a, b);
+        try { const n = dn.of(code); if (n && n !== code) regionNames[fold(n)] = code; } catch (e) { /* not a region */ }
+      }
+    }
+    return (regionNames && regionNames[key]) || null;
+  }
+  /* A vendored flag SVG (flag-icons, MIT) nested into the poster at (x, y), w x h, with a hairline frame. */
+  function flagMark(svgText, cx, cy, w, h) {
+    const m = String(svgText || "").match(/^\s*<svg\b([^>]*)>([\s\S]*)<\/svg>\s*$/);
+    if (!m || /<script|<foreignObject|\son\w+\s*=|href\s*=\s*["']\s*(?:https?|javascript):/i.test(svgText)) return "";
+    let attrs = m[1].replace(/\s(?:id|width|height|x|y|preserveAspectRatio)="[^"]*"/g, "");
+    if (!/viewBox=/.test(attrs)) attrs += ' viewBox="0 0 640 480"';
+    const x = cx - w / 2, y = cy - h / 2;
+    return `<clipPath id="crq-flag-clip"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5"/></clipPath>`
+      + `<g clip-path="url(#crq-flag-clip)"><svg x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"${attrs}>${m[2]}</svg></g>`
+      + `<rect x="${x + .5}" y="${y + .5}" width="${w - 1}" height="${h - 1}" rx="5" fill="none" stroke="rgba(0,0,0,.14)"/>`;
+  }
   function arc(cx, cy, r, a1, a2) {
     const p = a => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)].map(v => v.toFixed(2)).join(" ");
     return `M${p(a1)}A${r} ${r} 0 ${a2 - a1 > 180 ? 1 : 0} 1 ${p(a2)}`;
@@ -416,7 +518,15 @@ textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
     const m = qrMatrix(url, o.qrcode);
     let logo = "", lw = 364;
     if (c.logoDataUri) {
-      logo = `<image href="${c.logoDataUri}" x="330" y="28" width="364" height="220" preserveAspectRatio="xMidYMid meet"/>`;
+      // Optical sizing: every logo gets about the same visual area, so wide wordmarks and square marks weigh the same.
+      const ar = c.logoAspect > 0 ? Math.min(8, Math.max(.25, c.logoAspect)) : 364 / 220;
+      let w = Math.sqrt(52000 * ar), h = w / ar;
+      if (w > 600) { w = 600; h = w / ar; } if (h > 210) { h = 210; w = h * ar; }
+      const x = 512 - w / 2, y = 138 - h / 2;
+      lw = w;
+      logo = (c.logoLight ? `<rect x="${(x - 22).toFixed(1)}" y="${(y - 16).toFixed(1)}" width="${(w + 44).toFixed(1)}" height="${(h + 32).toFixed(1)}" rx="18" fill="${ink}"/>` : "")
+        + `<image href="${c.logoDataUri}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`;
+      if (c.logoLight) lw += 44;
     } else if (c.logoSvgInner) {
       logo = c.logoSvgInner;
     } else {
@@ -442,7 +552,7 @@ ${logo}
 ${lines}
 <text x="512" y="308" text-anchor="middle" fill="${ink}" font-family="${sans}" font-weight="800" font-size="${hs}" letter-spacing="-0.5">${esc(head)}</text>
 <path d="M245 382H455M569 382H779" stroke="${accent}" stroke-width="3"/>
-<path d="${maple(512, 382, 31)}" fill="#E21B23"/>
+${(c.flagSvg && flagMark(c.flagSvg, 512, 382, 72, 54)) || `<path d="${star5(512, 384, 30)}" fill="#FBBC05"/>`}
 <rect x="268" y="468" width="490" height="490" fill="#fff"/>
 <path fill="#000" d="${qrPath(m, 284, 484, 458)}"/>
 <circle cx="308" cy="1090" r="60" fill="#FCE9D8"/>
@@ -462,6 +572,6 @@ ${googleG(718, 1090)}
 </svg>`;
   }
 
-  return { DEFAULT_BASE, DEFAULT_ACCENT, SCORE_KEYS, LANDING_SCRIPT, LANDING_SCRIPT_HASH, REPORT_CSS, esc, validReview, reviewFromPlaceId, slugify, validSlug, validColor, landingUrl, parseInput, median, benchmark, scoreLocal, scoreLighthouse, scoreService, scoreReputation, overall, overallLabel, revenue, summary, actions, buildReport, reportBody, reportDocument, fitOnePage, reportFileName, landingHTML, qrMatrix, qrSVG, posterSVG, fmtDate };
+  return { DEFAULT_BASE, DEFAULT_ACCENT, SCORE_KEYS, LANDING_SCRIPT, LANDING_SCRIPT_HASH, REPORT_CSS, esc, validReview, reviewFromPlaceId, slugify, validSlug, validColor, landingUrl, parseInput, median, benchmark, scoreLocal, scoreLighthouse, scoreService, scoreReputation, overall, overallLabel, revenue, summary, actions, buildReport, reportBody, reportDocument, fitOnePage, reportFileName, placeOf, countryCode, factsFromData, offers, SERVICES, landingHTML, qrMatrix, qrSVG, posterSVG, fmtDate };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = ClientReviews;
