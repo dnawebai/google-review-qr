@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Outreach · Client Reviews QR</title>
+<link rel="stylesheet" href="/reviews/qr/app.css">
+<style>
+.ob{max-width:1040px;margin:0 auto;padding:28px 20px 80px}
+.ob h1{font:600 30px/1.15 var(--serif);margin:0 0 4px}
+.ob h2{font:600 20px/1.2 var(--serif);margin:28px 0 10px}
+.ob .sub{color:var(--muted);margin:0 0 18px;max-width:62ch}
+.ob form.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.ob label{display:grid;gap:4px;font-size:13px;color:var(--muted);font-weight:600}
+.ob input,.ob select,.ob textarea{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.ob input[type=text]{min-width:min(340px,100%)}
+.ob button{font:600 14px/1 var(--sans);border-radius:10px;padding:11px 14px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;transition:transform .12s var(--ease-out),background-color .15s}
+.ob button:active{transform:scale(.97)}
+.ob button.go{background:var(--gold);border-color:var(--gold2)}
+.ob button:disabled{opacity:.5;cursor:not-allowed}
+.kp{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
+.kp button{padding:8px 12px;font-weight:600}
+.kp button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.kp b{font-variant-numeric:tabular-nums}
+.warn{background:#fff4e0;border:1px solid #f0d49a;border-radius:12px;padding:12px 14px;margin:14px 0;color:#6b4300}
+.warn:empty{display:none}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
+.bar .sp{flex:1}
+.bar small{color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:12px 0;overflow:hidden}
+.card header{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-bottom:1px solid #f1ebe0}
+.card header input{margin-top:4px;width:18px;height:18px;accent-color:var(--ink)}
+.card .who{flex:1;min-width:0}
+.card .who b{display:block}
+.card .who span{color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+.tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:#f3ece0;white-space:nowrap}
+.tag.approved{background:#e3f1e5;color:var(--green)}.tag.sent{background:var(--ink);color:#fff}
+.tag.failed,.tag.unsubscribed{background:#fde8e6;color:var(--red)}
+.card .subj{padding:10px 14px 0;font-weight:700}
+.card pre{white-space:pre-wrap;font:14.5px/1.6 var(--sans);margin:0;padding:8px 14px 14px;max-height:260px;overflow:auto}
+.card .acts{display:flex;gap:8px;padding:0 14px 14px;flex-wrap:wrap}
+.card textarea{width:calc(100% - 28px);margin:8px 14px;min-height:300px}
+.card .subjin{width:calc(100% - 28px);margin:10px 14px 0}
+.empty{color:var(--muted);padding:24px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-weight:600}
+.toast[hidden]{display:none}
+</style>
+</head>
+<body>
+<main class="ob">
+  <h1>Outreach</h1>
+  <p class="sub">Find local businesses, read every email before it goes out, approve the ones you like. Nothing is sent until you approve it, and never more than 50 a day.</p>
+
+  <section id="login">
+    <form class="row" id="loginForm">
+      <label>Outreach key<input type="password" id="key" autocomplete="current-password" required></label>
+      <button class="go">Open</button>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <div class="warn" id="warn" role="status"></div>
+
+    <h2>Find new businesses</h2>
+    <form class="row" id="findForm">
+      <label>Business type and area<input type="text" id="q" placeholder="restaurants in Lower Manhattan" required></label>
+      <label>How many emails to write<select id="lim"><option>3</option><option selected>6</option><option>10</option></select></label>
+      <button class="go" id="findBtn">Write drafts</button>
+    </form>
+    <p class="sub" id="findOut" aria-live="polite"></p>
+
+    <div class="bar">
+      <div class="kp" id="tabs"></div>
+      <span class="sp"></span>
+      <small id="today"></small>
+      <button id="approveSel">Approve selected</button>
+      <button class="go" id="sendBtn">Send approved</button>
+    </div>
+    <div id="list"></div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="/reviews/qr/outreach.js"></script>
+</body>
+</html>

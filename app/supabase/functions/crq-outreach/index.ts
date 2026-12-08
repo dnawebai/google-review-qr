@@ -1,10 +1,34 @@
 // DNA WEB Client Reviews QR: outreach engine (server side).
-// Private: every call needs the x-outreach-token header that matches crq_settings.outreach_token.
-// Nothing here sends email yet; "find" only lists local businesses from Google Places.
+// Private actions need the x-outreach-token header that matches crq_settings.outreach_token.
+// The one public action is unsubscribe, which needs the random token printed in each email.
+//
+// Safety rules built in here, not left to whoever runs it:
+//  - nothing is sent unless a person approved that exact draft;
+//  - at most outreach_daily_cap emails a day (never more than 50);
+//  - no send without a real postal address (US CAN-SPAM) and a working unsubscribe link;
+//  - every address and domain on the do-not-contact list is skipped forever;
+//  - one email per business, ever; chains and big brands are skipped;
+//  - in the EU only generic business addresses (info@, hello@...) are used, never a named person.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
-const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
+const SB_URL = Deno.env.get("SUPABASE_URL")!;
+const db = createClient(SB_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const ORIGINS = ["https://dnaweb.ai", "https://www.dnaweb.ai", "https://dnaweb-client-reviews-qr.vercel.app"];
+const SELF = SB_URL + "/functions/v1/crq-outreach";
+const APP = "https://dnaweb.ai/reviews/qr";
+const HARD_CAP = 50;
+
+function cors(req: Request) {
+  const o = req.headers.get("origin") || "";
+  return {
+    "Access-Control-Allow-Origin": ORIGINS.includes(o) ? o : ORIGINS[0],
+    "Access-Control-Allow-Headers": "content-type, x-outreach-token",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+let CORS: Record<string, string> = {};
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
 async function setting(key: string): Promise<string | null> {
   const env = Deno.env.get(key.toUpperCase());
@@ -13,39 +37,43 @@ async function setting(key: string): Promise<string | null> {
   return data?.value ?? null;
 }
 
-// Constant-time comparison so the token can't be guessed byte by byte.
+// Constant-time comparison so a token can't be guessed byte by byte.
 function same(a: string, b: string) {
   if (!a || !b || a.length !== b.length) return false;
   let d = 0;
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
 }
+const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const randomToken = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2, "0")).join("");
 
+/* ---------- 1. find local businesses on Google Maps ---------- */
 const FIELDS = ["places.id", "places.displayName", "places.formattedAddress", "places.rating", "places.userRatingCount",
   "places.websiteUri", "places.nationalPhoneNumber", "places.primaryTypeDisplayName", "places.googleMapsUri",
-  "places.businessStatus", "nextPageToken"].join(",");
+  "places.businessStatus", "places.addressComponents", "nextPageToken"].join(",");
 
-async function find(body: any) {
-  const query = String(body.query || "").trim().slice(0, 120);
-  if (query.length < 3) return json({ error: "query is required, e.g. 'café in Aveiro'" }, 400);
-  const pages = Math.min(Math.max(Number(body.pages) || 1, 1), 3);
+type Place = { place_id: string; name: string; type: string; address: string; country: string; rating: number | null;
+  reviews: number; website: string | null; phone: string | null; maps: string };
+
+async function search(query: string, pages: number, lang?: string): Promise<Place[]> {
   const key = await setting("google_maps_api_key");
-  if (!key) return json({ error: "Google key missing" }, 500);
-  const out: unknown[] = [];
+  if (!key) throw new Error("Google key missing");
+  const out: Place[] = [];
   let token: string | undefined;
   for (let i = 0; i < pages; i++) {
     const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELDS },
-      body: JSON.stringify({ textQuery: query, pageSize: 20, ...(token ? { pageToken: token } : {}), ...(body.lang ? { languageCode: String(body.lang).slice(0, 5) } : {}) }),
+      body: JSON.stringify({ textQuery: query, pageSize: 20, ...(token ? { pageToken: token } : {}), ...(lang ? { languageCode: String(lang).slice(0, 5) } : {}) }),
     });
     const d = await r.json();
-    if (!r.ok) return json({ error: d?.error?.message || "Places error " + r.status }, 502);
+    if (!r.ok) throw new Error(d?.error?.message || "Places error " + r.status);
     for (const p of d.places || []) {
       if (p.businessStatus && p.businessStatus !== "OPERATIONAL") continue;
+      const country = (p.addressComponents || []).find((c: any) => (c.types || []).includes("country"))?.shortText || "";
       out.push({
-        place_id: p.id, name: p.displayName?.text, type: p.primaryTypeDisplayName?.text, address: p.formattedAddress,
-        rating: p.rating ?? null, reviews: p.userRatingCount ?? 0, website: p.websiteUri ?? null,
+        place_id: p.id, name: p.displayName?.text || "", type: p.primaryTypeDisplayName?.text || "", address: p.formattedAddress || "",
+        country, rating: p.rating ?? null, reviews: p.userRatingCount ?? 0, website: p.websiteUri ?? null,
         phone: p.nationalPhoneNumber ?? null, maps: p.googleMapsUri,
       });
     }
@@ -53,17 +81,344 @@ async function find(body: any) {
     if (!token) break;
     await new Promise(res => setTimeout(res, 1500));
   }
-  return json({ query, count: out.length, places: out });
+  return out;
+}
+
+async function find(body: any) {
+  const query = String(body.query || "").trim().slice(0, 120);
+  if (query.length < 3) return json({ error: "query is required, e.g. 'café in Aveiro'" }, 400);
+  const places = await search(query, Math.min(Math.max(Number(body.pages) || 1, 1), 3), body.lang);
+  return json({ query, count: places.length, places });
+}
+
+/* ---------- 2. find the business's own email on its website ---------- */
+const EU = new Set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE GB IS NO LI CH".split(" "));
+const GENERIC = /^(info|hello|hi|hey|ola|contact|contacto|contato|kontakt|contactus|office|admin|team|mail|email|enquiries|enquiry|inquiries|inquiry|bookings?|reservations?|reservas|reserve|events?|catering|orders?|sales|shop|store|eat|coffee|cafe|bakery|general|geral|studio|salon|clinic|reception|frontdesk|bonjour|hallo|hola|support|care|service|guests?|feedback)[0-9._-]*$/i;
+const BAD = /\.(png|jpe?g|gif|svg|webp|css|js)$|@(sentry|wixpress|example|domain|email|yourdomain|godaddy|squarespace|shopify)\b|^(no-?reply|donotreply|postmaster|abuse|privacy|legal|webmaster|dpo|gdpr)@/i;
+
+async function page(url: string) {
+  try {
+    const r = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(8000),
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; DNAWEB-Audit/1.0; +https://dnaweb.ai)", "Accept": "text/html" } });
+    if (!r.ok || !(r.headers.get("content-type") || "").includes("html")) return "";
+    return (await r.text()).slice(0, 800_000);
+  } catch { return ""; }
+}
+
+async function emailOf(website: string, country: string): Promise<{ email: string | null; why: string }> {
+  let base: URL;
+  try { base = new URL(website); } catch { return { email: null, why: "website link is broken" }; }
+  const host = base.hostname.replace(/^www\./, "");
+  const found = new Map<string, number>();
+  for (const p of ["/", "/contact", "/contact-us", "/contacts", "/about", "/contacto", "/contactos"]) {
+    const html = await page(new URL(p, base).toString());
+    if (!html) continue;
+    const text = html.replace(/&#64;|&commat;|\[at\]|\(at\)/gi, "@");
+    for (const m of text.matchAll(/[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}/gi)) {
+      const e = m[0].toLowerCase();
+      if (BAD.test(e)) continue;
+      const [local, domain] = e.split("@");
+      let score = 1;
+      if (domain === host || domain.endsWith("." + host) || host.endsWith("." + domain)) score += 4;
+      if (GENERIC.test(local)) score += 2;
+      found.set(e, Math.max(found.get(e) || 0, score));
+    }
+    if ([...found.values()].some(s => s >= 7)) break; // a generic address on their own domain: good enough
+  }
+  const list = [...found.entries()].sort((a, b) => b[1] - a[1]);
+  if (!list.length) return { email: null, why: "no email on the website" };
+  if (EU.has(country)) {
+    const generic = list.find(([e]) => GENERIC.test(e.split("@")[0]));
+    return generic ? { email: generic[0], why: "" } : { email: null, why: "only personal addresses (EU law: not used)" };
+  }
+  return { email: list[0][0], why: "" };
+}
+
+/* ---------- 3. the free check and the draft ---------- */
+type Check = { id: string; data: { f: any; c: [string, number, number][] } };
+
+async function freeCheck(p: Place): Promise<Check> {
+  const query = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p.name) + "&query_place_id=" + encodeURIComponent(p.place_id);
+  const r = await fetch(SB_URL + "/functions/v1/crq", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-outreach-token": (await setting("outreach_token")) || "" },
+    body: JSON.stringify({ action: "analyze", query }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.id || !d.data) throw new Error(d.error || "free check failed " + r.status);
+  return d as Check;
+}
+
+const street = (address: string) => address.split(",")[0].trim();
+const ptNum = (n: number) => String(n).replace(".", ",");
+
+function compose(p: Place, check: Check, ex: { name: string; url: string }, address: string, unsub: string, lang: string) {
+  const f = check.data.f;
+  const rating = Number(f.rating), reviews = Number(f.reviews) || 0;
+  const near = check.data.c.length, more = check.data.c.filter(([, , k]) => k > reviews).length;
+  const report = APP + "/?r=" + check.id;
+  if (lang === "pt") {
+    const quant = more === near ? `todos os ${near}` : `${more} dos ${near}`;
+    const praise = rating >= 4.5 ? ", uma nota excelente" : rating >= 4 ? ", uma boa nota" : "";
+    return {
+      subject: `${p.name}: ${ptNum(rating)} estrelas, mas menos avaliações do que ${more} vizinhos`,
+      text: `Olá, equipa ${p.name},
+
+Fizemos uma análise gratuita do vosso perfil no Google (${street(p.address)}). Têm ${ptNum(rating)} estrelas${praise}. Mas têm ${reviews} avaliações, e ${quant} negócios parecidos perto de vós têm mais. O Google mostra-os primeiro a quem procura na zona.
+
+A maioria dos vossos clientes sai satisfeita; só não se lembra de escrever. Uma pequena placa com QR code no balcão lembra-os no momento certo: apontam o telemóvel e deixam a avaliação no Google em 30 segundos. Cada cliente escolhe as estrelas que quiser, e todas as avaliações vão diretamente para o Google.
+
+Vejam o que os clientes de ${ex.name} veem quando leem a placa:
+${ex.url}
+
+A vossa análise completa, grátis:
+${report}
+
+A placa com o vosso logótipo, pronta a imprimir, custa 197 USD, pagamento único. Sem mensalidades, e devolvemos o dinheiro em 7 dias se não ficarem satisfeitos.
+
+Com os melhores cumprimentos,
+A equipa DNA WEB · Client Reviews QR
+info@dnaweb.ai · dnaweb.ai/reviews/qr
+
+--
+DNA WEB · ${address}
+Recebeu este email porque este endereço está publicado no vosso site. Para nunca mais receber nada nosso: ${unsub}`,
+    };
+  }
+  const quant = more === near ? `all ${near}` : `${more} of the ${near}`;
+  const praise = rating >= 4.5 ? ", an excellent rating" : rating >= 4 ? ", a good rating" : "";
+  const kind = (p.type || "place like yours").toLowerCase();
+  return {
+    subject: `${p.name}: ${rating} stars, but fewer reviews than ${more} places near you`,
+    text: `Hello ${p.name} team,
+
+We ran a free check of your Google profile at ${street(p.address)}. You have ${rating} stars${praise}. But you have ${reviews} reviews, and ${quant} similar places near you have more. Google shows them first when someone nearby searches for a ${kind}.
+
+Most of your customers are happy; they just don't think to write. A small QR sign on your counter reminds them at the right moment: they scan it with their phone and leave a review on Google in 30 seconds. Every customer chooses the stars they want, and every review goes straight to Google.
+
+See what guests at ${ex.name} see when they scan the sign:
+${ex.url}
+
+Your full check, free:
+${report}
+
+The sign with your logo, ready to print, is $197, paid once. No monthly fees, and your money back within 7 days if you are not happy.
+
+Best regards,
+The DNA WEB team · Client Reviews QR
+info@dnaweb.ai · dnaweb.ai/reviews/qr
+
+--
+DNA WEB · ${address}
+You got this email because this address is listed on your website. To never hear from us again: ${unsub}`,
+  };
+}
+
+const CHAINS = /\b(starbucks|mcdonald|burger king|subway|dunkin|pret|le pain quotidien|blue bottle|joe & the juice|chipotle|sweetgreen|shake shack|panera|tim hortons|costa coffee|kfc|pizza hut|domino|taco bell|wendy|five guys|hudson eats|whole foods|7-eleven)\b/i;
+
+async function prepare(body: any) {
+  const started = Date.now();
+  const query = String(body.query || "").trim().slice(0, 120);
+  if (query.length < 3) return json({ error: "query is required, e.g. 'restaurants in Lower Manhattan'" }, 400);
+  const limit = Math.min(Math.max(Number(body.limit) || 6, 1), 10);
+  const places = await search(query, Math.min(Math.max(Number(body.pages) || 2, 1), 3), body.lang);
+  const ids = places.map(p => p.place_id);
+  const { data: seen } = await db.from("crq_outreach").select("place_id").in("place_id", ids.length ? ids : ["-"]);
+  const known = new Set((seen || []).map(r => r.place_id));
+  const nameCount = new Map<string, number>();
+  for (const p of places) nameCount.set(norm(p.name), (nameCount.get(norm(p.name)) || 0) + 1);
+  const ex = { name: (await setting("outreach_example_name")) || "Casa Cipriani New York",
+    url: (await setting("outreach_example_url")) || APP + "/r/casa-cipriani-new-york" };
+  const address = (await setting("postal_address")) || "[postal address missing]";
+  const dnc = new Set(((await db.from("crq_dnc").select("email")).data || []).map(r => r.email));
+  const tally = { drafted: 0, no_email: 0, skipped: 0, already_known: 0, left_for_next_run: 0 };
+
+  for (const p of places) {
+    if (known.has(p.place_id)) { tally.already_known++; continue; }
+    if (tally.drafted >= limit || Date.now() - started > 100_000) { tally.left_for_next_run++; continue; }
+    const row: Record<string, unknown> = { place_id: p.place_id, name: p.name, address: p.address, country: p.country,
+      rating: p.rating, reviews: p.reviews, website: p.website, phone: p.phone, maps: p.maps, query };
+    let skip = "";
+    if (CHAINS.test(p.name) || (nameCount.get(norm(p.name)) || 0) > 1) skip = "chain";
+    else if (p.reviews >= 1000) skip = "already 1,000+ reviews";
+    else if (p.rating == null || p.reviews < 3) skip = "too few reviews to compare";
+    if (skip) { await db.from("crq_outreach").insert({ ...row, status: "skipped", note: skip }); tally.skipped++; continue; }
+    if (!p.website) { await db.from("crq_outreach").insert({ ...row, status: "no_email", note: "no website: call or visit" }); tally.no_email++; continue; }
+    const { email, why } = await emailOf(p.website, p.country);
+    const domain = email?.split("@")[1] || "";
+    if (!email || dnc.has(email) || dnc.has("@" + domain)) {
+      await db.from("crq_outreach").insert({ ...row, status: "no_email", note: email ? "on the do-not-contact list" : why + ": call or visit" });
+      tally.no_email++; continue;
+    }
+    const { data: dup } = await db.from("crq_outreach").select("id").eq("email", email).limit(1);
+    if (dup?.length) { await db.from("crq_outreach").insert({ ...row, status: "skipped", note: "same email as another place" }); tally.skipped++; continue; }
+    let check: Check;
+    try { check = await freeCheck(p); } catch (e) {
+      await db.from("crq_outreach").insert({ ...row, email, status: "skipped", note: "free check failed: " + (e as Error).message.slice(0, 120) });
+      tally.skipped++; continue;
+    }
+    const more = check.data.c.filter(([, , k]) => k > (Number(check.data.f.reviews) || 0)).length;
+    if (more < 3) {
+      await db.from("crq_outreach").insert({ ...row, email, report_id: check.id, status: "skipped", note: "already ahead of most places nearby: no honest pitch" });
+      tally.skipped++; continue;
+    }
+    const lang = ["PT", "BR"].includes(p.country) ? "pt" : "en";
+    const unsub = randomToken();
+    const mail = compose(p, check, ex, address, APP + "/unsubscribe?u=" + unsub, lang);
+    await db.from("crq_outreach").insert({ ...row, email, report_id: check.id, lang, unsub_token: unsub,
+      subject: mail.subject, body: mail.text, status: "draft", note: more + " of " + check.data.c.length + " nearby have more reviews" });
+    tally.drafted++;
+  }
+  return json({ query, found: places.length, ...tally });
+}
+
+/* ---------- 4. review, approve, send ---------- */
+async function count(filter: (q: any) => any) {
+  const { count } = await filter(db.from("crq_outreach").select("id", { count: "exact", head: true }));
+  return count || 0;
+}
+const today = () => new Date().toISOString().slice(0, 10);
+
+async function list(body: any) {
+  const status = String(body.status || "draft");
+  const q = db.from("crq_outreach").select("id,created_at,name,address,country,email,phone,rating,reviews,website,maps,report_id,subject,body,status,note,approved_at,sent_at,lang,query")
+    .order("created_at", { ascending: false }).limit(Math.min(Number(body.limit) || 100, 300));
+  const { data, error } = status === "all" ? await q : await q.eq("status", status);
+  if (error) return json({ error: error.message }, 500);
+  const counts: Record<string, number> = {};
+  for (const s of ["draft", "approved", "sent", "no_email", "skipped", "unsubscribed", "failed"]) counts[s] = await count(q => q.eq("status", s));
+  return json({ rows: data, counts, sent_today: await count(q => q.eq("status", "sent").gte("sent_at", today())),
+    cap: await cap(), ready: await readyToSend() });
+}
+
+async function cap() {
+  return Math.min(Math.max(Number(await setting("outreach_daily_cap")) || HARD_CAP, 0), HARD_CAP);
+}
+// A real postal address has a number and a street name, not only a ZIP code.
+async function readyToSend(): Promise<{ ok: boolean; why: string[] }> {
+  const why: string[] = [];
+  const a = (await setting("postal_address")) || "";
+  if (!(a.length >= 15 && /\d/.test(a) && /[a-z]{4,}/i.test(a.replace(/\b(usa|new york|ny)\b/gi, ""))))
+    why.push("Postal address missing: US law needs a street address or a PO box in every email, not only the ZIP code.");
+  if (!(await setting("resend_api_key"))) why.push("Email is not configured.");
+  return { ok: !why.length, why };
+}
+
+async function mark(body: any, status: "approved" | "draft" | "skipped") {
+  const ids = (Array.isArray(body.ids) ? body.ids : []).map(String).slice(0, 100);
+  if (!ids.length) return json({ error: "ids required" }, 400);
+  const from = status === "draft" ? ["approved"] : ["draft", "approved"];
+  const patch: Record<string, unknown> = { status, approved_at: status === "approved" ? new Date().toISOString() : null };
+  if (status === "skipped") patch.note = "skipped by you";
+  const { data, error } = await db.from("crq_outreach").update(patch).in("id", ids).in("status", from).select("id");
+  if (error) return json({ error: error.message }, 500);
+  return json({ changed: data?.length || 0 });
+}
+
+async function edit(body: any) {
+  const subject = String(body.subject || "").trim().slice(0, 200), text = String(body.body || "").trim().slice(0, 6000);
+  if (!subject || !text) return json({ error: "subject and body required" }, 400);
+  const { data: row } = await db.from("crq_outreach").select("unsub_token").eq("id", String(body.id)).maybeSingle();
+  if (!row) return json({ error: "not found" }, 404);
+  if (!text.includes("/unsubscribe?u=" + row.unsub_token)) return json({ error: "Keep the unsubscribe link at the end of the email." }, 400);
+  const { data, error } = await db.from("crq_outreach").update({ subject, body: text, status: "draft", approved_at: null })
+    .eq("id", String(body.id)).in("status", ["draft", "approved"]).select("id");
+  if (error) return json({ error: error.message }, 500);
+  return json({ changed: data?.length || 0 });
+}
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function toHtml(text: string) {
+  const linked = esc(text).replace(/https:\/\/[^\s<]+/g, u => `<a href="${u}" style="color:#8a5a00">${u}</a>`);
+  return `<!doctype html><html><body style="margin:0;padding:24px;background:#fbf7f0"><div style="max-width:600px;margin:0 auto;font:15px/1.6 -apple-system,'Segoe UI',Arial,sans-serif;color:#1d1a16">` +
+    linked.split(/\n{2,}/).map(p => `<p style="margin:0 0 14px">${p.replace(/\n/g, "<br>")}</p>`).join("") + `</div></body></html>`;
+}
+
+async function send(body: any) {
+  const ready = await readyToSend();
+  if (!ready.ok) return json({ error: ready.why.join(" "), sent: 0 }, 409);
+  const left = Math.max((await cap()) - (await count(q => q.eq("status", "sent").gte("sent_at", today()))), 0);
+  if (!left) return json({ sent: 0, note: "Today's limit is reached. The rest goes tomorrow." });
+  const { data: rows } = await db.from("crq_outreach").select("*").eq("status", "approved").order("approved_at")
+    .limit(Math.min(left, 10, Number(body.max) || 10));
+  const key = await setting("resend_api_key");
+  const from = (await setting("outreach_from")) || (await setting("mail_from")) || "DNA WEB <accounts@iquash.com>";
+  const replyTo = (await setting("reply_to")) || "info@dnaweb.ai";
+  const dnc = new Set(((await db.from("crq_dnc").select("email")).data || []).map(r => r.email));
+  const result = { sent: 0, failed: 0, blocked: 0 };
+  for (const r of rows || []) {
+    if (dnc.has(r.email) || dnc.has("@" + String(r.email).split("@")[1])) {
+      await db.from("crq_outreach").update({ status: "unsubscribed", note: "on the do-not-contact list" }).eq("id", r.id);
+      result.blocked++; continue;
+    }
+    // Claim the row first so two runs can never send the same email twice.
+    const { data: claimed } = await db.from("crq_outreach").update({ status: "sending" }).eq("id", r.id).eq("status", "approved").select("id");
+    if (!claimed?.length) continue;
+    const oneClick = SELF + "?u=" + r.unsub_token;
+    const resp = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "Idempotency-Key": "crq-outreach-" + r.id },
+      body: JSON.stringify({ from, to: [r.email], reply_to: replyTo, subject: r.subject, text: r.body, html: toHtml(r.body),
+        headers: { "List-Unsubscribe": `<${oneClick}>, <mailto:info@dnaweb.ai?subject=unsubscribe>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }),
+    });
+    if (resp.ok) {
+      const d = await resp.json().catch(() => ({}));
+      await db.from("crq_outreach").update({ status: "sent", sent_at: new Date().toISOString(), provider_id: d.id || null }).eq("id", r.id);
+      result.sent++;
+    } else {
+      await db.from("crq_outreach").update({ status: "failed", note: ("send failed " + resp.status + ": " + (await resp.text())).slice(0, 200) }).eq("id", r.id);
+      result.failed++;
+    }
+    await new Promise(res => setTimeout(res, 1200));
+  }
+  return json(result);
+}
+
+/* ---------- 5. unsubscribe (public) ---------- */
+async function unsubscribe(token: string) {
+  if (!/^[0-9a-f]{36}$/.test(token)) return json({ error: "This unsubscribe link is not valid." }, 400);
+  const { data: row } = await db.from("crq_outreach").select("id,email").eq("unsub_token", token).maybeSingle();
+  if (!row) return json({ error: "This unsubscribe link is not valid." }, 404);
+  if (row.email) await db.from("crq_dnc").upsert({ email: row.email, reason: "unsubscribe link" });
+  await db.from("crq_outreach").update({ status: "unsubscribed", note: "unsubscribed by the business" }).eq("id", row.id);
+  return json({ ok: true });
+}
+
+async function block(body: any) {
+  const v = String(body.email || "").trim().toLowerCase();
+  if (!/^(@[a-z0-9.-]+\.[a-z]{2,}|[^\s@]+@[a-z0-9.-]+\.[a-z]{2,})$/.test(v)) return json({ error: "email or @domain required" }, 400);
+  await db.from("crq_dnc").upsert({ email: v, reason: String(body.reason || "added by you").slice(0, 120) });
+  const q = db.from("crq_outreach").update({ status: "unsubscribed", note: "on the do-not-contact list" }).in("status", ["draft", "approved"]);
+  await (v.startsWith("@") ? q.like("email", "%" + v) : q.eq("email", v));
+  return json({ ok: true });
 }
 
 Deno.serve(async (req) => {
+  CORS = cors(req);
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
-  const expected = await setting("outreach_token");
-  if (!same(req.headers.get("x-outreach-token") || "", expected || "")) return json({ error: "Not allowed." }, 403);
+  const u = new URL(req.url).searchParams.get("u");
+  if (u) return await unsubscribe(u); // one-click unsubscribe from the mail client (RFC 8058)
   let body: any = {};
   try { body = await req.json(); } catch { return json({ error: "Bad JSON" }, 400); }
-  switch (body.action) {
-    case "find": return await find(body);
-    default: return json({ error: "Unknown action." }, 400);
+  if (body.action === "unsubscribe") return await unsubscribe(String(body.u || ""));
+  const expected = await setting("outreach_token");
+  if (!same(req.headers.get("x-outreach-token") || "", expected || "")) return json({ error: "Not allowed." }, 403);
+  try {
+    switch (body.action) {
+      case "find": return await find(body);
+      case "prepare": return await prepare(body);
+      case "list": return await list(body);
+      case "approve": return await mark(body, "approved");
+      case "unapprove": return await mark(body, "draft");
+      case "skip": return await mark(body, "skipped");
+      case "edit": return await edit(body);
+      case "send": return await send(body);
+      case "block": return await block(body);
+      case "status": return json({ cap: await cap(), ready: await readyToSend() });
+      default: return json({ error: "Unknown action." }, 400);
+    }
+  } catch (e) {
+    return json({ error: (e as Error).message }, 500);
   }
 });

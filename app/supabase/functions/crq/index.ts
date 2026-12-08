@@ -23,6 +23,15 @@ async function setting(key: string): Promise<string | null> {
   return data?.value ?? null;
 }
 
+async function isOutreach(req: Request) {
+  const got = req.headers.get("x-outreach-token") || "";
+  const want = (await setting("outreach_token")) || "";
+  if (!got || !want || got.length !== want.length) return false;
+  let d = 0;
+  for (let i = 0; i < got.length; i++) d |= got.charCodeAt(i) ^ want.charCodeAt(i);
+  return d === 0;
+}
+
 async function userOf(req: Request) {
   const h = req.headers.get("authorization") || "";
   const token = h.replace(/^Bearer\s+/i, "");
@@ -229,10 +238,12 @@ async function uniqueSlug(name: string) {
 async function analyze(req: Request, body: any) {
   const q = String(body.query || "").trim();
   if (q.length < 3) return json({ error: "Paste the Google Maps link of the business, or type its name and city." }, 400);
-  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  // The outreach engine runs its own checks server to server; it proves itself with the outreach token.
+  const outreach = await isOutreach(req);
+  const ip = outreach ? "outreach" : (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
   const since = new Date(Date.now() - 3600e3).toISOString();
   const { count } = await db.from("crq_reports").select("id", { count: "exact", head: true }).eq("ip", ip).gte("created_at", since);
-  if (ip && (count || 0) >= 15) return json({ error: "Too many reports from this connection in the last hour. Try again later." }, 429);
+  if (ip && !outreach && (count || 0) >= 15) return json({ error: "Too many reports from this connection in the last hour. Try again later." }, 429);
 
   const user = await userOf(req);
   const p = await parseInput(q);

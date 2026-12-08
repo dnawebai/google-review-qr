@@ -87,3 +87,27 @@ revoke all on function public.crq_hit(text, int, int) from public, anon, authent
 revoke all on function public.crq_email_exists(text) from public, anon, authenticated;
 grant execute on function public.crq_hit(text, int, int) to service_role;
 grant execute on function public.crq_email_exists(text) to service_role;
+
+-- Outreach engine: one row per business ever looked at, so nobody is contacted twice.
+create table if not exists public.crq_outreach (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  query text, place_id text not null unique, name text not null, address text, country text,
+  rating numeric, reviews int, website text, phone text, maps text,
+  email text, report_id uuid references public.crq_reports(id) on delete set null,
+  lang text default 'en', subject text, body text, unsub_token text unique,
+  status text not null default 'draft' check (status in ('draft','approved','sending','sent','failed','no_email','skipped','unsubscribed')),
+  note text, approved_at timestamptz, sent_at timestamptz, provider_id text
+);
+create index if not exists crq_outreach_status on public.crq_outreach(status, created_at desc);
+create index if not exists crq_outreach_email on public.crq_outreach(email);
+
+-- Do-not-contact list: an address, or "@domain" for a whole business.
+create table if not exists public.crq_dnc (
+  email text primary key,
+  reason text,
+  created_at timestamptz not null default now()
+);
+alter table public.crq_outreach enable row level security;
+alter table public.crq_dnc enable row level security;
+revoke all on public.crq_outreach, public.crq_dnc from anon, authenticated;
