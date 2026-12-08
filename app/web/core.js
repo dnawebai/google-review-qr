@@ -231,11 +231,11 @@ const ClientReviews = (() => {
   const SERVICES = {
     removal: { title: "Fake review removal assistance", why: "Assess suspected violations, document evidence and get help reporting them. Google decides whether to remove a review." },
     reviewguard: { title: "ReviewGuard monitoring", why: "Spot suspicious review patterns early and get guidance on how to respond." },
-    reviews: { title: "Review growth program", price: 97, unit: "/month", why: "More genuine reviews lift the rating, the local rank and conversions." },
-    onpage: { title: "Local SEO fixes", price: 490, unit: " one-time", why: "Fix titles, descriptions, headings and local schema so Google matches you to nearby searches." },
-    local: { title: "Google Business Profile optimization", price: 290, unit: " one-time", why: "Complete hours, categories, photos, products and posts: the profile is the first thing customers see." },
-    speed: { title: "Mobile speed optimization", price: 390, unit: " one-time", why: "Faster mobile pages keep visitors who arrive from Google Maps." },
-    service: { title: "Website ordering & booking upgrade", price: 990, unit: " one-time", why: "Let customers order, book or buy online from the profile and the website." }
+    reviews: { title: "Review growth program", why: "More genuine reviews lift the rating, the local rank and conversions." },
+    onpage: { title: "Local SEO fixes", why: "Fix titles, descriptions, headings and local schema so Google matches you to nearby searches." },
+    local: { title: "Google Business Profile optimization", why: "Complete hours, categories, photos, products and posts: the profile is the first thing customers see." },
+    speed: { title: "Mobile speed optimization", why: "Faster mobile pages keep visitors who arrive from Google Maps." },
+    service: { title: "Website ordering & booking upgrade", why: "Let customers order, book or buy online from the profile and the website." }
   };
   function offers(r) {
     const s = r.scores || {}, out = [];

@@ -16,6 +16,23 @@
     set: (k2, v) => { try { v == null ? localStorage.removeItem(k2) : localStorage.setItem(k2, JSON.stringify(v)); } catch { /* private mode */ } },
   };
 
+  const sharedCase = new URLSearchParams(location.search).get("from") === "case-share";
+  let visitSource = sharedCase ? "case_share" : "direct";
+  const measure = location.hostname === "dnaweb.ai" && !navigator.globalPrivacyControl && navigator.doNotTrack !== "1";
+  try {
+    if (measure && sharedCase) sessionStorage.setItem("crq.source", visitSource);
+    else if (sessionStorage.getItem("crq.source") === "case_share") visitSource = "case_share";
+  } catch { /* Storage is optional. */ }
+  function countEvent(event) {
+    if (!measure) return;
+    fetch(SB + "/rest/v1/rpc/crq_count_event", {
+      method: "POST", keepalive: true, referrerPolicy: "no-referrer", credentials: "omit",
+      headers: { apikey: KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ event_name: event, visit_source: visitSource }),
+    }).catch(() => {});
+  }
+  if (sharedCase) countEvent("case_link_opened");
+
   function toast(msg, ms = 3800) {
     const t = $("toast"); t.textContent = msg; t.hidden = false;
     clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), ms);
@@ -248,9 +265,10 @@
   const EXAMPLE = "https://www.google.com/maps/place/Casa+Cipriani+New+York/@40.7010955,-74.0118779,17z/data=!3m1!4b1!4m6!3m5!1s0x89c25a14a047d5d1:0x1723e16babcfba81!8m2!3d40.7010955!4d-74.0118779";
   $("tryExample").onclick = () => { $("q").value = EXAMPLE; $("go").requestSubmit(); };
   $("shareCase").onclick = async () => {
-    const url = new URL(BASE + "/#case-study", "https://dnaweb.ai").href;
+    const url = new URL(BASE + "/?from=case-share#case-study", "https://dnaweb.ai").href;
     try {
       await navigator.clipboard.writeText(url);
+      countEvent("case_link_copied");
       toast("Public case-study link copied.");
     } catch {
       $("caseLink").hidden = false;
@@ -301,6 +319,7 @@
     await req;
     if (error) { show("start"); $("goErr").textContent = error.message; $("goErr").hidden = false; return; }
     $("meterBar").style.transform = "scaleX(1)"; await sleep(300);
+    countEvent("audit_ready");
     open(result, true);
   }
 
@@ -431,8 +450,8 @@
     const list = C.offers(model);
 
     $("offers").innerHTML = list.map(o => `<div class="offer"><span class="score ${o.score == null ? "" : o.score >= 4 ? "green" : o.score >= 3 ? "amber" : "red"}">${o.score == null ? "Available service" : "Score " + o.score + "/5"}</span>
-      <h3>${esc(o.title)}</h3><p>${esc(o.why)}</p><div class="pr">${o.price == null ? "Custom quote" : `US$${o.price}<small>${esc(o.unit)}</small>`}</div>
-      <button class="btn ghost sm" data-lead="${esc(o.key)}">Request</button></div>`).join("");
+      <h3>${esc(o.title)}</h3><p>${esc(o.why)}</p>
+      <button class="btn ghost sm" data-lead="${esc(o.key)}">Ask about this service</button></div>`).join("");
   }
   function paintSetup() {
     const p = $("setupPanel");
@@ -625,6 +644,7 @@
         ? await api("checkout", { report_id: current.id }, SB + "/functions/v1/reviewguard-billing")
         : await api("checkout", { id: current.id, plan: plan === "kit" ? "grow" : plan });
       store.set("crq.last", current.id);
+      countEvent("checkout_opened");
       location.href = r.url;
     } catch (x) { toast(x.message); }
     finally { if (btn) btn.disabled = false; }
@@ -636,7 +656,7 @@
     if (!s) return;
     $("leadServices").hidden = key !== "plan";
     for (const input of $("leadServices").querySelectorAll("input")) input.checked = false;
-    $("leadTitle").textContent = s.title; $("leadSub").textContent = (s.why || "") + (s.price ? " From US$" + s.price + (s.unit || "") + "." : "");
+    $("leadTitle").textContent = s.title; $("leadSub").textContent = s.why || "";
     $("leadEmail").value = session?.email || ""; $("leadNote").value = "";
     $("leadError").hidden = true;
     $("leadDlg").showModal();
@@ -665,7 +685,7 @@
     const button = e.submitter;
     if (button) button.disabled = true;
     $("leadError").hidden = true;
-    try { await api("lead", { id: $("result").hidden ? undefined : current?.id, service, email: $("leadEmail").value, note: $("leadNote").value }); $("leadDlg").close(); toast(leadKey === "Contact" ? "Message sent. We will reply within one business day." : "Request sent. We will reply within one business day."); }
+    try { await api("lead", { id: $("result").hidden ? undefined : current?.id, service, email: $("leadEmail").value, note: $("leadNote").value }); countEvent("inquiry_saved"); $("leadDlg").close(); toast(leadKey === "Contact" ? "Message sent. We will reply within one business day." : "Request sent. We will reply within one business day."); }
     catch (x) { $("leadError").textContent = x.message; $("leadError").hidden = false; }
     finally { if (button) button.disabled = false; }
   });
