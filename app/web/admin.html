@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Back office · Client Reviews QR</title>
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="https://dnaweb.ai/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="https://dnaweb.ai/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/reviews/qr/app.css?v=3958eec51f">
+<style>
+.bo{max-width:1180px;margin:0 auto;padding:28px clamp(16px,3vw,32px) 80px}
+.bo h1{font:700 28px/1.15 var(--display);letter-spacing:-.02em;margin:0}
+.bo h2{font:700 18px/1.2 var(--display);letter-spacing:-.01em;margin:0}
+.bo .sub{color:var(--muted);margin:4px 0 0}
+.head{display:flex;gap:12px;align-items:end;justify-content:space-between;flex-wrap:wrap;margin-bottom:22px}
+.head .acts{display:flex;gap:8px;flex-wrap:wrap}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:28px}
+.kpi div{background:#fff;padding:14px 16px}
+.kpi small{display:block;color:var(--muted);font-size:12.5px;font-weight:600}
+.kpi b{display:block;font:700 26px/1.2 var(--display);font-variant-numeric:tabular-nums;margin-top:4px}
+.kpi span{color:var(--muted);font-size:12.5px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px;overflow-x:auto}
+.tabs button{font:600 14px/1 var(--sans);background:none;border:0;border-bottom:2px solid transparent;padding:12px 12px 11px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs button b{font-variant-numeric:tabular-nums;font-weight:600;color:var(--muted);margin-left:4px}
+.tools{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.tools input{font:inherit;border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:260px;flex:0 1 360px}
+.tools small{color:var(--muted)}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{text-align:left;font-size:12.5px;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:10px;border-bottom:1px solid #eee;vertical-align:top}
+.tbl td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl td small{color:var(--muted);display:block;overflow-wrap:anywhere}
+.tbl a{color:var(--ink)}
+.tbl select{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:5px 6px;background:#fff}
+.wrap{overflow-x:auto}
+.pill{font-size:12px;font-weight:600;border-radius:999px;padding:3px 9px;background:#f1f1f1;white-space:nowrap}
+.pill.paid{background:#141414;color:#fff}.pill.done{background:#e3f1e5;color:#1d6b33}.pill.open{background:#fff4e0;color:#6b4300}
+.empty{color:var(--muted);padding:28px 0}
+.gate{max-width:420px;margin:8vh auto;padding:0 20px}
+.gate form{display:grid;gap:12px;margin-top:18px}
+.gate label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
+.gate input{font:inherit;border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+.err{color:#b3261e;font-weight:600;min-height:1.2em}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px}
+.out div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.out small{color:var(--muted);font-weight:600;font-size:12.5px;text-transform:capitalize}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;z-index:30}
+.toast[hidden]{display:none}
+.out b{display:block;font:700 20px/1.2 var(--display);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="brand" href="/reviews/qr/" aria-label="DNA WEB Client Reviews QR home"><img src="https://dnaweb.ai/icon-192.png" alt="" width="32" height="32"><span>DNA WEB</span></a>
+  <nav class="navl" aria-label="Back office"><a href="/reviews/qr/admin">Back office</a><a href="/reviews/qr/outreach">Outreach</a><a href="/reviews/qr/">Public site</a></nav>
+  <div class="navr"><button class="btn ghost sm" id="logout" hidden>Log out</button></div>
+</div></header>
+
+<section class="gate" id="gate" hidden>
+  <h1>Back office</h1>
+  <p class="sub" id="gateMsg">Log in with a DNA WEB staff account.</p>
+  <form id="login">
+    <label>Email<input id="em" type="email" autocomplete="username" required></label>
+    <label>Password<input id="pw" type="password" autocomplete="current-password" required></label>
+    <p class="err" id="err" role="alert"></p>
+    <button class="btn primary" type="submit">Log in</button>
+  </form>
+</section>
+
+<main class="bo" id="app" hidden>
+  <div class="head">
+    <div><h1>Back office</h1><p class="sub" id="who"></p></div>
+    <div class="acts"><button class="btn ghost sm" id="refresh">Refresh</button><a class="btn ghost sm" href="https://dashboard.stripe.com/payments" target="_blank" rel="noopener">Stripe payments</a></div>
+  </div>
+  <div class="kpi" id="kpi"></div>
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="orders" aria-selected="true">Paid orders<b id="cOrders"></b></button>
+    <button role="tab" data-tab="setups">Setups to do<b id="cSetups"></b></button>
+    <button role="tab" data-tab="leads">Service requests<b id="cLeads"></b></button>
+    <button role="tab" data-tab="reports">All checks<b id="cReports"></b></button>
+    <button role="tab" data-tab="outreach">Outreach</button>
+  </div>
+  <div class="tools" id="tools"><input id="q" type="search" placeholder="Search business, email or address" aria-label="Search"><small id="shown"></small></div>
+  <div class="wrap" id="view"></div>
+</main>
+<div class="toast" id="toast" hidden></div>
+<script src="/reviews/qr/admin.js?v=21e08375ff"></script>
+</body>
+</html>

@@ -347,6 +347,49 @@ async function mine(req: Request, body: any) {
   return json({ admin, reports: data || [] });
 }
 
+/* ---------- back office: everything an admin needs on one screen ---------- */
+const PRICE: Record<string, number> = { report: 49, kit: 197 };
+async function adminOverview(req: Request) {
+  const user = await userOf(req);
+  if (!user) return json({ error: "Please log in." }, 401);
+  const admins = ((await setting("admin_emails")) || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  if (!admins.includes((user.email || "").toLowerCase())) return json({ error: "This screen is for DNA WEB staff only." }, 403);
+  const cols = "id,created_at,name,query,status,slug,plan,paid_at,setup_status,email,user_id,stripe_session";
+  const [reports, paid, leads, outreach, users] = await Promise.all([
+    db.from("crq_reports").select(cols).order("created_at", { ascending: false }).limit(300),
+    db.from("crq_reports").select(cols).not("paid_at", "is", null).order("paid_at", { ascending: false }).limit(500),
+    db.from("crq_leads").select("id,created_at,email,service,note,report_id").order("created_at", { ascending: false }).limit(200),
+    db.from("crq_outreach").select("status"),
+    db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+  ]);
+  const paidRows = paid.data || [];
+  const week = Date.now() - 7 * 864e5;
+  const count = (rows: any[], f: (x: any) => boolean) => rows.filter(f).length;
+  const allReports = reports.data || [];
+  const names = new Map(allReports.map(r => [r.id, r.name]));
+  const outreachBy: Record<string, number> = {};
+  for (const o of outreach.data || []) outreachBy[o.status] = (outreachBy[o.status] || 0) + 1;
+  const userList = users.data?.users || [];
+  return json({
+    totals: {
+      checks: allReports.length,
+      checks7: count(allReports, r => Date.parse(r.created_at) > week),
+      accounts: userList.length,
+      accounts7: count(userList, u => Date.parse(u.created_at) > week),
+      ordersReport: count(paidRows, r => r.plan === "report"),
+      ordersKit: count(paidRows, r => r.plan === "kit"),
+      revenue: paidRows.reduce((s, r) => s + (PRICE[r.plan] || 0), 0),
+      pendingCheckout: count(allReports, r => !!r.stripe_session && !r.paid_at),
+      setupsOpen: count(paidRows, r => r.plan === "kit" && r.setup_status !== "done"),
+      leads: (leads.data || []).length,
+    },
+    outreach: outreachBy,
+    orders: paidRows,
+    reports: allReports,
+    leads: (leads.data || []).map(l => ({ ...l, report_name: l.report_id ? names.get(l.report_id) || null : null })),
+  });
+}
+
 async function checkout(req: Request, body: any) {
   const user = await userOf(req);
   if (!user) return json({ error: "Please log in." }, 401);
@@ -544,6 +587,7 @@ Deno.serve(async (req) => {
       case "brand": return await brand(req, body);
       case "page": return await page(body);
       case "mine": return await mine(req, body);
+      case "admin": return await adminOverview(req);
       case "checkout": return await checkout(req, body);
       case "confirm": return await confirm(req, body);
       case "markpaid": return await markPaid(req, body);
