@@ -341,7 +341,14 @@ async function qrConnectStart(req: Request, body: any) {
   const redirect = new URL(result.redirect_url);
   if (redirect.protocol !== "https:" || redirect.username || redirect.password)
     return json({ error: "Invalid authorization destination." }, 502);
-  return json({ redirect_url: redirect.href });
+  const connectionId = result.connected_account_id;
+  if (typeof connectionId !== "string" || !connectionId || connectionId.length > 256)
+    return json({ error: "Missing provider connection identifier." }, 502);
+  const { data: attempt, error: attemptError } = await db.from("crq_google_attempts")
+    .insert({ report_id: row.id, user_id: user.id, connection_id: connectionId })
+    .select("id").single();
+  if (attemptError || !attempt) return json({ error: "Could not record authorization attempt." }, 503);
+  return json({ redirect_url: redirect.href, attempt_id: attempt.id });
 }
 
 // Redeem a single-use callback session only for the authenticated report owner.
@@ -356,6 +363,13 @@ async function qrConnectComplete(req: Request, body: any) {
     return json({ error: "Google connection setup is not yet available." }, 503);
   if (!(await allowed("qr-complete:" + user.id, 10, 600)))
     return json({ error: "Too many attempts." }, 429);
+  const attemptId = String(body.attempt_id || "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attemptId))
+    return json({ error: "Invalid connection attempt." }, 400);
+  const { data: attempt, error: attemptError } = await db.from("crq_google_attempts")
+    .select("connection_id").eq("id", attemptId).eq("report_id", row.id).eq("user_id", user.id)
+    .is("consumed_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
+  if (attemptError || !attempt) return json({ error: "Connection attempt expired or invalid." }, 400);
   const sessionUri = body.session_uri;
   if (typeof sessionUri !== "string" || !sessionUri || sessionUri.length > 4096)
     return json({ error: "Invalid authorization session." }, 400);
@@ -368,6 +382,14 @@ async function qrConnectComplete(req: Request, body: any) {
   const result = await response.json();
   if (result.toolkit_slug?.toLowerCase() !== "google_business_profile" || typeof result.connected_account_id !== "string")
     return json({ error: "Unexpected connection type." }, 400);
+  if (result.connected_account_id !== attempt.connection_id)
+    return json({ error: "Connection does not match the original attempt." }, 403);
+  const { data: consumed, error: consumeError } = await db.rpc("crq_consume_google_attempt", {
+    p_attempt_id: attemptId, p_report_id: row.id, p_user_id: user.id,
+    p_connection_id: attempt.connection_id
+  });
+  if (consumeError || consumed !== true)
+    return json({ error: "Connection attempt already used or expired." }, 409);
   // No authorization row is written here: location and auth-config verification
   // must succeed in a separate trusted server operation before exports unlock.
   return json({ connected: true, location_verified: false });
