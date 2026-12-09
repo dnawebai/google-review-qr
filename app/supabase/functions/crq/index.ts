@@ -1,5 +1,6 @@
 // DNA WEB Client Reviews QR: one edge function, many actions.
 // Deployed to the elp-ventures Supabase project with verify_jwt off; user tokens are checked here.
+import { checkoutPlan } from "../_shared/checkout-plan.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
@@ -21,6 +22,19 @@ async function setting(key: string): Promise<string | null> {
   if (env) return env;
   const { data } = await db.from("crq_settings").select("value").eq("key", key).maybeSingle();
   return data?.value ?? null;
+}
+
+async function hasUnlimitedAccess(userId: string | null | undefined) {
+  return !!userId && (await setting(`unlimited_reports_${userId}`)) === "true";
+}
+
+async function isOutreach(req: Request) {
+  const got = req.headers.get("x-outreach-token") || "";
+  const want = (await setting("outreach_token")) || "";
+  if (!got || !want || got.length !== want.length) return false;
+  let d = 0;
+  for (let i = 0; i < got.length; i++) d |= got.charCodeAt(i) ^ want.charCodeAt(i);
+  return d === 0;
 }
 
 async function userOf(req: Request) {
@@ -77,16 +91,19 @@ async function parseInput(q: string): Promise<Parsed> {
 }
 
 /* ---------- 2. cache ---------- */
-async function fromCache(p: Parsed): Promise<{ key: string; name: string; data: Raw } | null> {
+async function fromCache(p: Parsed): Promise<{ key: string; name: string; data: Raw; fetched_at: string; source: string } | null> {
   const keys: string[] = [];
   if (p.placeId) keys.push(p.placeId);
-  const aliases = [p.cid && "cid:" + p.cid, p.name && "name:" + norm(p.name), !p.url && "name:" + norm(p.text)].filter(Boolean) as string[];
+  // An exact Google id (place id or cid) must never fall back to a name match: chains share names,
+  // and a name hit would return another branch's numbers.
+  const exact = !!(p.placeId || p.cid);
+  const aliases = (exact ? [p.cid && "cid:" + p.cid] : [p.name && "name:" + norm(p.name), !p.url && "name:" + norm(p.text)]).filter(Boolean) as string[];
   if (aliases.length) {
     const { data } = await db.from("crq_alias").select("alias,place_id").in("alias", aliases);
     for (const a of aliases) { const hit = data?.find(d => d.alias === a); if (hit) keys.push(hit.place_id); }
   }
   for (const k of keys) {
-    const { data } = await db.from("crq_cache").select("key,name,data,fetched_at").eq("key", k).maybeSingle();
+    const { data } = await db.from("crq_cache").select("key,name,data,fetched_at,source").eq("key", k).maybeSingle();
     if (data && Date.now() - new Date(data.fetched_at).getTime() < 30 * 864e5) return data as any;
   }
   return null;
@@ -254,7 +271,7 @@ function publicReport(row: any, full: boolean) {
   const raw = row.data as Raw | null;
   return {
     id: row.id, name: row.name, status: row.status, error: row.error, slug: row.slug, accent: row.accent, logo: row.logo,
-    plan: row.plan, paid: !!row.paid_at, pending: !!row.stripe_session && !row.paid_at, setup_status: row.setup_status, created_at: row.created_at, full,
+    plan: row.plan, paid: !!row.paid_at, pending: !!row.stripe_session && !row.paid_at && !full, setup_status: row.setup_status, created_at: row.created_at, full,
     data: raw ? (full ? { ...raw, c: (raw.c || []).filter(([n]) => !norm(n).includes(brandOf(row.name))) } : preview(row.name, raw)) : null,
   };
 }
@@ -273,12 +290,16 @@ async function uniqueSlug(name: string) {
 async function analyze(req: Request, body: any) {
   const q = String(body.query || "").trim();
   if (q.length < 3) return json({ error: "Paste the Google Maps link of the business, or type its name and city." }, 400);
-  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
-  const since = new Date(Date.now() - 3600e3).toISOString();
-  const { count } = await db.from("crq_reports").select("id", { count: "exact", head: true }).eq("ip", ip).gte("created_at", since);
-  if (ip && (count || 0) >= 15) return json({ error: "Too many reports from this connection in the last hour. Try again later." }, 429);
-
+  // The outreach engine runs its own checks server to server; it proves itself with the outreach token.
+  const outreach = await isOutreach(req);
+  const ip = outreach ? "outreach" : (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
   const user = await userOf(req);
+  const unlimited = await hasUnlimitedAccess(user?.id);
+  if (ip && !outreach && !unlimited) {
+    const since = new Date(Date.now() - 3600e3).toISOString();
+    const { count } = await db.from("crq_reports").select("id", { count: "exact", head: true }).eq("ip", ip).gte("created_at", since);
+    if ((count || 0) >= 15) return json({ error: "Too many reports from this connection in the last hour. Try again later." }, 429);
+  }
   const p = await parseInput(q);
   let hit = await fromCache(p);
   let status = "ready", error: string | null = null;
@@ -290,14 +311,15 @@ async function analyze(req: Request, body: any) {
     } else {
       try {
         const g = await lookupGoogle(p, key);
+        const fetchedAt = new Date().toISOString();
         const [w, speed] = await Promise.all([auditSite(g.f.website, g.f), pageSpeed(g.f.website, key), addStars(g.f)]);
         const data: Raw = { f: g.f, w: { ...w, speed }, c: g.c };
-        await db.from("crq_cache").upsert({ key: g.f.place_id, name: g.f.title, data, source: "google-places", fetched_at: new Date().toISOString() });
+        await db.from("crq_cache").upsert({ key: g.f.place_id, name: g.f.title, data, source: "google-places", fetched_at: fetchedAt });
         const al = [{ alias: "name:" + norm(g.f.title), place_id: g.f.place_id }];
         if (g.f.cid) al.push({ alias: "cid:" + g.f.cid, place_id: g.f.place_id });
         if (p.name && norm(p.name) !== norm(g.f.title)) al.push({ alias: "name:" + norm(p.name), place_id: g.f.place_id });
         await db.from("crq_alias").upsert(al);
-        hit = { key: g.f.place_id, name: g.f.title, data };
+        hit = { key: g.f.place_id, name: g.f.title, data, source: "google-places", fetched_at: fetchedAt };
       } catch (e) {
         return json({ error: (e as Error).message }, 422);
       }
@@ -307,13 +329,17 @@ async function analyze(req: Request, body: any) {
     await db.from("crq_cache").update({ data: hit.data }).eq("key", hit.key);
   }
   const name = hit?.name || p.name || p.text.slice(0, 80);
+  // Cache hits keep the original provider fetch time. Imported snapshots may have a different provenance.
+  const snapshot = hit?.source === "google-places" ? {
+    ...hit.data, f: { ...hit.data.f, verified_at: hit.fetched_at },
+  } : hit?.data ?? null;
   const row = {
-    query: q, name, place_id: hit?.key ?? null, data: hit?.data ?? null, status, error, ip,
+    query: q, name, place_id: hit?.key ?? null, data: snapshot, status, error, ip,
     user_id: user?.id ?? null, email: user?.email ?? null, slug: await uniqueSlug(name),
   };
   const { data, error: e } = await db.from("crq_reports").insert(row).select("*").single();
   if (e) return json({ error: e.message }, 500);
-  return json(publicReport(data, false));
+  return json(publicReport(data, unlimited));
 }
 
 async function loadOwned(req: Request, id: string) {
@@ -328,7 +354,7 @@ async function loadOwned(req: Request, id: string) {
 async function report(req: Request, body: any) {
   const { row, owner } = await loadOwned(req, String(body.id || ""));
   if (!row) return json({ error: "Report not found." }, 404);
-  return json(publicReport(row, owner && !!row.paid_at));
+  return json(publicReport(row, owner && (!!row.paid_at || await hasUnlimitedAccess(row.user_id))));
 }
 
 async function claim(req: Request, body: any) {
@@ -337,7 +363,11 @@ async function claim(req: Request, body: any) {
   const { data: row } = await db.from("crq_reports").select("id,user_id").eq("id", String(body.id || "")).maybeSingle();
   if (!row) return json({ error: "Report not found." }, 404);
   if (row.user_id && row.user_id !== user.id) return json({ error: "This report belongs to another account." }, 403);
-  await db.from("crq_reports").update({ user_id: user.id, email: user.email }).eq("id", row.id);
+  if (!row.user_id) {
+    const { data: claimed, error } = await db.from("crq_reports").update({ user_id: user.id, email: user.email })
+      .eq("id", row.id).is("user_id", null).select("id").maybeSingle();
+    if (error || !claimed) return json({ error: "Report ownership changed. Please reload." }, 409);
+  }
   return json({ ok: true });
 }
 
@@ -352,7 +382,8 @@ async function brand(req: Request, body: any) {
     if (body.logo.length > 550_000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(body.logo)) return json({ error: "Logo must be a PNG, JPG or WebP under 400 KB." }, 400);
     patch.logo = body.logo;
   }
-  if (typeof body.slug === "string" && owner && row.paid_at) {
+  const full = owner && (!!row.paid_at || await hasUnlimitedAccess(row.user_id));
+  if (typeof body.slug === "string" && full) {
     const s = slugify(body.slug);
     const { data: taken } = await db.from("crq_reports").select("id").eq("slug", s).neq("id", row.id).maybeSingle();
     if (taken) return json({ error: "That page address is taken." }, 409);
@@ -360,15 +391,16 @@ async function brand(req: Request, body: any) {
   }
   if (user && !row.user_id) { patch.user_id = user.id; patch.email = user.email; }
   const { data } = await db.from("crq_reports").update(patch).eq("id", row.id).select("*").single();
-  return json(publicReport(data, owner && !!data.paid_at));
+  return json(publicReport(data, (owner && !!data.paid_at) || full ||
+    (!row.user_id && !!user && data.user_id === user.id && await hasUnlimitedAccess(user.id))));
 }
 
 async function page(body: any) {
   const slug = String(body.slug || "");
-  const { data: row } = await db.from("crq_reports").select("name,place_id,accent,logo,paid_at,data").eq("slug", slug).maybeSingle();
+  const { data: row } = await db.from("crq_reports").select("name,place_id,accent,logo,paid_at,data,user_id").eq("slug", slug).maybeSingle();
   if (!row || !row.place_id) return json({ error: "Page not found." }, 404);
   return json({
-    name: row.data?.f?.title || row.name, placeId: row.place_id, accent: row.accent, logo: row.logo, live: !!row.paid_at,
+    name: row.data?.f?.title || row.name, placeId: row.place_id, accent: row.accent, logo: row.logo, live: !!row.paid_at || await hasUnlimitedAccess(row.user_id),
     review: "https://search.google.com/local/writereview?placeid=" + encodeURIComponent(row.place_id),
   });
 }
@@ -383,16 +415,71 @@ async function mine(req: Request, body: any) {
   return json({ admin, reports: data || [] });
 }
 
+/* ---------- back office: everything an admin needs on one screen ---------- */
+const PRICE: Record<string, number> = { report: 49, kit: 197 };
+async function adminOverview(req: Request) {
+  const user = await userOf(req);
+  if (!user) return json({ error: "Please log in." }, 401);
+  const admins = ((await setting("admin_emails")) || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  if (!admins.includes((user.email || "").toLowerCase())) return json({ error: "This screen is for DNA WEB staff only." }, 403);
+  const cols = "id,created_at,name,query,status,slug,plan,paid_at,setup_status,email,user_id,stripe_session";
+  const [reports, paid, leads, outreach, users] = await Promise.all([
+    db.from("crq_reports").select(cols).order("created_at", { ascending: false }).limit(300),
+    db.from("crq_reports").select(cols).not("paid_at", "is", null).order("paid_at", { ascending: false }).limit(500),
+    db.from("crq_leads").select("id,created_at,email,service,note,report_id").order("created_at", { ascending: false }).limit(200),
+    db.from("crq_outreach").select("status"),
+    db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+  ]);
+  const paidRows = paid.data || [];
+  const week = Date.now() - 7 * 864e5;
+  const count = (rows: any[], f: (x: any) => boolean) => rows.filter(f).length;
+  const allReports = reports.data || [];
+  const names = new Map(allReports.map(r => [r.id, r.name]));
+  const outreachBy: Record<string, number> = {};
+  for (const o of outreach.data || []) outreachBy[o.status] = (outreachBy[o.status] || 0) + 1;
+  const userList = users.data?.users || [];
+  return json({
+    totals: {
+      checks: allReports.length,
+      checks7: count(allReports, r => Date.parse(r.created_at) > week),
+      accounts: userList.length,
+      accounts7: count(userList, u => Date.parse(u.created_at) > week),
+      ordersReport: count(paidRows, r => r.plan === "report"),
+      ordersKit: count(paidRows, r => r.plan === "kit"),
+      revenue: paidRows.reduce((s, r) => s + (PRICE[r.plan] || 0), 0),
+      pendingCheckout: count(allReports, r => !!r.stripe_session && !r.paid_at),
+      setupsOpen: count(paidRows, r => r.plan === "kit" && r.setup_status !== "done"),
+      leads: (leads.data || []).length,
+    },
+    outreach: outreachBy,
+    orders: paidRows,
+    reports: allReports,
+    leads: (leads.data || []).map(l => ({ ...l, report_name: l.report_id ? names.get(l.report_id) || null : null })),
+  });
+}
+
 async function checkout(req: Request, body: any) {
   const user = await userOf(req);
   if (!user) return json({ error: "Please log in." }, 401);
-  const plan = body.plan === "report" ? "report" : "kit";
-  const { data: row } = await db.from("crq_reports").select("id,user_id").eq("id", String(body.id || "")).maybeSingle();
+  if (body.plan === "protect") return json({ error: "Protect uses subscription checkout." }, 409);
+  const audit = body.plan === "report" || body.plan === "audit";
+  if (!audit && body.plan !== "grow" && body.plan !== "kit") return json({ error: "Choose a checkout plan." }, 400);
+  const linkKey = audit ? "stripe_link_report" : "stripe_link_grow";
+  const [link, linkId, otherLinkId] = await Promise.all([
+    setting(linkKey), setting(linkKey + "_id"), setting(audit ? "stripe_link_grow_id" : "stripe_link_report_id"),
+  ]);
+  if (!link || !linkId || linkId === otherLinkId || new URL(link).origin !== "https://buy.stripe.com")
+    return json({ error: "Payments are not configured yet." }, 503);
+  const { data: row } = await db.from("crq_reports").select("id,user_id,status,paid_at").eq("id", String(body.id || "")).maybeSingle();
   if (!row) return json({ error: "Report not found." }, 404);
   if (row.user_id && row.user_id !== user.id) return json({ error: "This report belongs to another account." }, 403);
-  if (!row.user_id) await db.from("crq_reports").update({ user_id: user.id, email: user.email }).eq("id", row.id);
-  const link = await setting("stripe_link_" + plan);
-  if (!link) return json({ error: "Payments are not configured yet." }, 503);
+  if (row.paid_at || row.status !== "ready" || await hasUnlimitedAccess(user.id)) return json({ error: "This report is not available for checkout." }, 409);
+  if (!row.user_id) {
+    const { data: claimed, error } = await db.from("crq_reports").update({ user_id: user.id, email: user.email })
+      .eq("id", row.id).is("user_id", null).select("id").maybeSingle();
+    if (error) return json({ error: "Checkout is temporarily unavailable." }, 503);
+    if (!claimed) return json({ error: "Report ownership changed. Please reload." }, 409);
+  }
   const u = new URL(link);
   u.searchParams.set("client_reference_id", row.id);
   if (user.email) u.searchParams.set("prefilled_email", user.email);
@@ -411,17 +498,21 @@ async function confirm(req: Request, body: any) {
   if (sk) {
     const r = await fetch("https://api.stripe.com/v1/checkout/sessions/" + session, { headers: { Authorization: "Bearer " + sk } });
     const s = await r.json().catch(() => ({}));
-    if (r.ok && s.payment_status === "paid" && s.client_reference_id === row.id) {
-      const kitId = await setting("stripe_link_kit_id");
-      const kit = (kitId && s.payment_link === kitId) || (s.amount_total ?? 0) >= 10000;
-      const { data } = await db.from("crq_reports").update({
-        paid_at: new Date().toISOString(), stripe_session: session, plan: kit ? "kit" : "report",
-        email: s.customer_details?.email || row.email, ...(kit ? { setup_status: "requested" } : {}),
-      }).eq("id", row.id).select("*").single();
-      return json(publicReport(data, true));
+    if (r.ok && s.id === session && s.client_reference_id === row.id) {
+      const plan = await checkoutPlan(s, setting);
+      if (plan) {
+        const { data, error } = await db.from("crq_reports").update({
+          paid_at: new Date().toISOString(), stripe_session: session, plan,
+          email: row.email || s.customer_details?.email, ...(plan === "kit" ? { setup_status: "requested" } : {}),
+        }).eq("id", row.id).is("paid_at", null).select("*").maybeSingle();
+        if (error) return json({ error: "Payment confirmation is temporarily unavailable." }, 503);
+        if (data) return json(publicReport(data, true));
+        const { row: updated } = await loadOwned(req, row.id);
+        if (updated?.paid_at) return json(publicReport(updated, true));
+      }
     }
   }
-  if (!row.stripe_session) await db.from("crq_reports").update({ stripe_session: session }).eq("id", row.id);
+  if (!row.stripe_session) await db.from("crq_reports").update({ stripe_session: session }).eq("id", row.id).is("stripe_session", null).is("paid_at", null);
   return json({ ...publicReport({ ...row, stripe_session: session }, false), pending: true });
 }
 
@@ -445,7 +536,8 @@ async function lead(req: Request, body: any) {
   const email = EMAIL_RE.test(typed) ? typed : user?.email || null;
   const note = String(body.note || "").slice(0, 1000) || null;
   const reportId = body.id || null;
-  await db.from("crq_leads").insert({ report_id: reportId, user_id: user?.id ?? null, email, service, note });
+  const { error } = await db.from("crq_leads").insert({ report_id: reportId, user_id: user?.id ?? null, email, service, note });
+  if (error) return json({ error: "Your request could not be saved. Please try again." }, 502);
   // Every request is also emailed to the team inbox. A mail failure never loses the request: it is already stored.
   try {
     const inbox = (await setting("lead_inbox")) || LEAD_INBOX;
@@ -596,6 +688,7 @@ Deno.serve(async (req) => {
       case "brand": return await brand(req, body);
       case "page": return await page(body);
       case "mine": return await mine(req, body);
+      case "admin": return await adminOverview(req);
       case "checkout": return await checkout(req, body);
       case "confirm": return await confirm(req, body);
       case "markpaid": return await markPaid(req, body);
@@ -612,3 +705,4 @@ Deno.serve(async (req) => {
     return json({ error: "Something went wrong. Please try again." }, 500);
   }
 });
+
