@@ -177,7 +177,10 @@ async function auditSite(website: string | null, f: Record<string, any>) {
   const passed = checks.filter(c => c[1]).length;
   const onpage = passed >= 9 ? 5 : passed >= 7 ? 4 : passed >= 4 ? 3 : passed >= 2 ? 2 : 1;
   const shop = /(add to cart|add-to-cart|\/cart|checkout|order online|shop now|book now|\/shop\b|shopify|woocommerce|squarespace-commerce)/i.test(lower);
-  return { onpage, shop, issues: checks.filter(c => !c[1]).map(c => c[0]), status };
+  // Keyword content: the five title/description/H1/city/category checks, kept apart so locked previews still score it.
+  const KEYWORD_CHECKS = ["page title", "meta description", "H1 heading", "city in title/description", "category keyword"];
+  const keyword = Math.max(1, 5 - checks.filter(c => KEYWORD_CHECKS.includes(c[0]) && !c[1]).length);
+  return { onpage, keyword, shop, issues: checks.filter(c => !c[1]).map(c => c[0]), status };
 }
 
 async function pageSpeed(website: string | null, key: string | null) {
