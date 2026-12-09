@@ -121,3 +121,41 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 revoke all on function public.crq_google_authorized(uuid) from public, anon, authenticated;
 grant execute on function public.crq_google_authorized(uuid) to service_role;
+
+
+-- Bind every OAuth attempt to one paid report and its authenticated owner.
+-- A provider-issued connection identifier is recorded only by trusted server code.
+create table if not exists public.crq_google_attempts (
+  id uuid primary key default gen_random_uuid(),
+  report_id uuid not null references public.crq_reports(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  connection_id text not null unique,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default (now() + interval '15 minutes'),
+  consumed_at timestamptz,
+  constraint crq_google_attempt_expiry check (expires_at > created_at)
+);
+alter table public.crq_google_attempts enable row level security;
+revoke all on public.crq_google_attempts from public, anon, authenticated;
+grant select, insert, update, delete on public.crq_google_attempts to service_role;
+create index if not exists crq_google_attempts_report on public.crq_google_attempts(report_id, user_id);
+
+-- Atomically consume only the expected, unexpired attempt to prevent replay.
+create or replace function public.crq_consume_google_attempt(
+  p_attempt_id uuid, p_report_id uuid, p_user_id uuid, p_connection_id text
+) returns boolean language plpgsql security definer set search_path = public as $$
+declare matched uuid;
+begin
+  update public.crq_google_attempts a
+  set consumed_at = now()
+  where a.id = p_attempt_id and a.report_id = p_report_id
+    and a.user_id = p_user_id and a.connection_id = p_connection_id
+    and a.consumed_at is null and a.expires_at > now()
+    and exists (select 1 from public.crq_reports r where r.id = a.report_id
+                and r.user_id = a.user_id and r.paid_at is not null)
+  returning a.id into matched;
+  return matched is not null;
+end;
+$$;
+revoke all on function public.crq_consume_google_attempt(uuid, uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.crq_consume_google_attempt(uuid, uuid, uuid, text) to service_role;
