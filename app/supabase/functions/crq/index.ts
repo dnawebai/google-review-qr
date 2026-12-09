@@ -383,11 +383,27 @@ async function markPaid(req: Request, body: any) {
   return json({ ok: true });
 }
 
+const LEAD_INBOX = "edgar@dnaweb.ai";
+const escHtml = (v: string) => v.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 async function lead(req: Request, body: any) {
   const user = await userOf(req);
   const service = String(body.service || "").slice(0, 80);
   if (!service) return json({ error: "Missing service." }, 400);
-  await db.from("crq_leads").insert({ report_id: body.id || null, user_id: user?.id ?? null, email: user?.email || String(body.email || "").slice(0, 200) || null, service, note: String(body.note || "").slice(0, 1000) || null });
+  if (!(await allowed("lead-ip:" + ipOf(req), 20, 3600))) return json({ error: "Too many requests. Please try again in an hour." }, 429);
+  // The address typed in the form is the one to answer; the account email is only a fallback.
+  const typed = String(body.email || "").trim().toLowerCase().slice(0, 200);
+  const email = EMAIL_RE.test(typed) ? typed : user?.email || null;
+  const note = String(body.note || "").slice(0, 1000) || null;
+  const reportId = body.id || null;
+  await db.from("crq_leads").insert({ report_id: reportId, user_id: user?.id ?? null, email, service, note });
+  // Every request is also emailed to the team inbox. A mail failure never loses the request: it is already stored.
+  try {
+    const inbox = (await setting("lead_inbox")) || LEAD_INBOX;
+    const lines = [["Request", service], ["Email", email || "not given"], ["Signed in as", user?.email || "not signed in"], ["Report", reportId || "none"], ["Message", note || ""]];
+    await sendMail(inbox, "New DNA WEB request: " + service,
+      "<table>" + lines.map(([k, v]) => `<tr><th align="left" valign="top">${escHtml(k)}</th><td style="white-space:pre-wrap">${escHtml(String(v))}</td></tr>`).join("") + "</table>",
+      lines.map(([k, v]) => k + ": " + v).join("\n"), email || undefined);
+  } catch (e) { console.error("lead mail", e instanceof Error ? e.message : e); }
   return json({ ok: true });
 }
 
@@ -484,10 +500,10 @@ const mailPage = (title: string, intro: string, cta: string, href: string, outro
 <p style="margin:16px 0 28px;color:#94a3b8;font-size:12px;word-break:break-all">If the button does not work, paste this link into your browser:<br>${href}</p></td></tr>
 </table><p style="color:#94a3b8;font-size:12px;margin:16px 0 0">DNA WEB · Client Reviews QR · Questions? <a href="mailto:info@dnaweb.ai" style="color:#94a3b8">info@dnaweb.ai</a></p></td></tr></table></body></html>`;
 
-async function sendMail(to: string, subject: string, html: string, text: string) {
+async function sendMail(to: string, subject: string, html: string, text: string, replyToOverride?: string) {
   const key = await setting("resend_api_key");
   const from = (await setting("mail_from")) || "DNA WEB <onboarding@resend.dev>";
-  const replyTo = (await setting("reply_to")) || "info@dnaweb.ai";
+  const replyTo = replyToOverride || (await setting("reply_to")) || "info@dnaweb.ai";
   if (!key) throw new Error("Email is not configured.");
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
