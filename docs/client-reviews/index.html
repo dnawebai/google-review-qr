@@ -11,6 +11,8 @@
 <script defer src="../vendor/jszip.js"></script>
 <script defer src="./core.js"></script>
 <script defer src="./studio.js"></script>
+<link rel="stylesheet" href="../studio-theme.css">
+<link rel="icon" type="image/svg+xml" href="../dna-mark.svg">
 </head>
 <body>
 <header class="top">
@@ -19,7 +21,7 @@
 </header>
 <main>
 <section class="intro">
-  <h1>Report, QR sign and 5-star page for every client.</h1>
+  <h1>Prepare a report and review sign for each client.</h1>
   <p>Paste a client's Google Maps link. You get the performance audit first. Approve it, and the studio builds the printable QR sign and the customer page that opens their Google review form.</p>
   <ol class="flow"><li><b>1</b> Paste links</li><li><b>2</b> Review the audit</li><li><b>3</b> Approve</li><li><b>4</b> Sign + 5-star page</li><li><b>5</b> Publish</li></ol>
 </section>
@@ -46,7 +48,7 @@
   <h2>Clients</h2>
   <form id="addform">
     <label for="lines">One client per line</label>
-    <textarea id="lines" rows="4" placeholder="https://www.google.com/maps/place/Aveiro+Bakery/@43.43,-79.73,17z/…&#10;Dalia Cake, Oakville&#10;Label | https://search.google.com/local/writereview?placeid=ChIJ…"></textarea>
+    <textarea id="lines" rows="4" placeholder="Business name, city&#10;https://www.google.com/maps/place/…&#10;Label | https://search.google.com/local/writereview?placeid=ChIJ…"></textarea>
     <p class="small">Accepted: full Google Maps links, Place IDs, Google review links, or name + city. Short maps.app.goo.gl links can't be read in a browser; open them and copy the full address, or write <code>Name | short link</code>.</p>
     <button id="run">Generate reports</button>
     <button id="zipall" type="button" class="secondary" disabled>Download all approved (ZIP)</button>

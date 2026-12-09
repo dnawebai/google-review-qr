@@ -30,7 +30,7 @@
       row.append(button("Preview", () => {
         $("url").value = url; $("url").dispatchEvent(new Event("input"));
         $("business").value = name.slice(0,100); $("business").dispatchEvent(new Event("input"));
-        $("generator").requestSubmit(); $("generator").scrollIntoView({behavior:"smooth"});
+        $("generator").requestSubmit(); $("generator").scrollIntoView({behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
       }));
       list.append(row);
     }

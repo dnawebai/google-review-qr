@@ -23,7 +23,7 @@
   function show(view) {
     for (const v of ["start", "scan", "result", "mine"]) $(v).hidden = v !== view;
     $("how").hidden = $("made").hidden = $("pricing").hidden = $("faq").hidden = view === "scan";
-    if (view !== "scan") scrollTo({ top: 0, behavior: "smooth" });
+    if (view !== "scan") scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
   /* ---------- accounts (Supabase GoTrue REST): email first, then log in, sign up, forgot, reset ---------- */
@@ -433,6 +433,27 @@
       img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     });
   }
+  // Keep all guest controls visible even when an uploaded logo or a long business name wraps.
+  const phonePreview = $("phoneFrame");
+  let phoneSizeObserver;
+  phonePreview.addEventListener("load", () => {
+    phoneSizeObserver?.disconnect();
+    const body = phonePreview.contentDocument?.body;
+    if (!body) {
+      phonePreview.style.removeProperty("height");
+      return;
+    }
+    const fit = () => {
+      const height = Math.ceil(body.getBoundingClientRect().height);
+      if (height > 0 && phonePreview.style.height !== height + "px") phonePreview.style.height = height + "px";
+    };
+    fit();
+    if ("ResizeObserver" in window) {
+      phoneSizeObserver = new ResizeObserver(fit);
+      phoneSizeObserver.observe(body);
+    }
+  });
+
   let testRun = 0;
   async function runTest() {
     const run = ++testRun, url = landingUrl(), list = $("testList");

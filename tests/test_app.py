@@ -51,6 +51,18 @@ class ReviewQRTests(unittest.TestCase):
         self.assertEqual(call("/../app.py")["status"], "404 Not Found")
         self.assertEqual(call("/api/qr")["status"], "405 Method Not Allowed")
 
+    def test_studio_assets(self):
+        for filename, mime in (
+            ("dna-mark.svg", "image/svg+xml"),
+            ("reception-counter.webp", "image/webp"),
+            ("studio-qr.png", "image/png"),
+        ):
+            with self.subTest(filename=filename):
+                response = call("/assets/" + filename)
+                self.assertEqual(response["status"], "200 OK")
+                self.assertEqual(response["headers"]["Content-Type"], mime)
+                self.assertTrue(response["body"])
+
     def test_api_png(self):
         r = call("/api/qr", "POST", {"url": LINK, "format": "png"})
         self.assertEqual(r["status"], "200 OK")

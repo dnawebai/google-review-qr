@@ -25,6 +25,9 @@ PATTERNS = (
 )
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
+    "/assets/dna-mark.svg": ("assets/dna-mark.svg", "image/svg+xml"),
+    "/assets/studio-qr.png": ("assets/studio-qr.png", "image/png"),
+    "/assets/reception-counter.webp": ("assets/reception-counter.webp", "image/webp"),
     "/assets/bulk.js": ("assets/bulk.js", "text/javascript; charset=utf-8"),
     "/assets/app.js": ("assets/app.js", "text/javascript; charset=utf-8"),
     "/assets/style.css": ("assets/style.css", "text/css; charset=utf-8"),
