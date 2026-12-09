@@ -20,8 +20,8 @@ Open http://127.0.0.1:8000. The included server is for local development; use a 
 ## Business workflow
 
 1. In Google Business Profile, open Read reviews → Get more reviews and copy the review link.
-2. Paste that link into the generator. Enter an optional business name for the printable sign.
-3. Generate a QR code, download a PNG or SVG, or print the sign.
+2. Paste that link into the generator. Enter an optional business name and upload a PNG, JPG or WebP logo (up to 2 MB) for the printable sign. Logo processing stays in the browser.
+3. Generate a QR code. Download the code as a PNG or SVG, or use Print / save PDF for the complete branded sign.
 4. Scan the code with a phone to open the business's Google review form. Verify the business name before distributing.
 5. The customer chooses their rating and posts it with their Google account. They may optionally add written feedback or photos.
 
@@ -74,3 +74,5 @@ The optional [Google Business Profile exporter and Hermes skill](integrations/he
 ### Preview verification
 
 The redesigned generator keeps the printable sign, individual PNG and SVG downloads, and the ZIP bundle. Test with a public review URL, download a sign and scan the generated code. The PNG and SVG in the ZIP should resolve to the same public review destination as their individual downloads. The hosted generator serves the root tool. The current DNA WEB audit and package workflow is available at https://dnaweb.ai/reviews/qr/.
+
+The hero uses self-hosted original artwork and an illustrative Cipriani New York sample. Its film pauses offscreen, offers a pause control and stays unloaded when reduced motion or reduced data is selected. The QR tool and sign printing operate independently of the demonstration.

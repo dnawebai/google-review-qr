@@ -1,11 +1,11 @@
 :root {
   color-scheme: light;
-  --ink: #202124;
-  --muted: #4b5866;
-  --blue: #174ea6;
-  --line: #ccd6e0;
-  --wash: #f4f8fe;
-  font: 16px/1.5 Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ink: var(--dna-color-ink);
+  --muted: var(--dna-color-muted);
+  --blue: var(--dna-color-action-hover);
+  --line: var(--dna-color-border);
+  --wash: var(--dna-color-surface);
+  font: 16px/1.5 var(--dna-type-sans);
   color: var(--ink);
   background: white;
 }
@@ -20,7 +20,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 }
 .skip { position: absolute; z-index: 2; left: 1rem; top: -6rem; padding: .6rem; background: white; }
 .skip:focus { top: .5rem; }
-.site-header, footer, main { max-width: 1376px; margin-inline: auto; }
+.site-header, footer, .workspace, .bulk, .guidance { max-width: var(--dna-layout-content); margin-inline: auto; }
 .site-header, footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem clamp(1rem,4vw,4.6rem); }
 .site-header { border-bottom: 1px solid #e4e9ee; }
 .brand, .paper-brand { display: inline-flex; align-items: center; gap: .48rem; font-weight: 780; color: var(--ink); text-decoration: none; letter-spacing: -.052em; }
@@ -28,7 +28,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .site-header nav { display: flex; align-items: center; gap: clamp(.5rem,2.2vw,2rem); }
 .site-header nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--ink); font-weight: 560; font-size: .92rem; }
 .site-header nav a:hover { color: var(--blue); text-decoration: underline; }
-main { padding-inline: clamp(1rem,4vw,4.6rem); }
+main { width: 100%; }
+.workspace, .bulk, .guidance { width: min(calc(100% - 2 * var(--dna-layout-gutter)), var(--dna-layout-content)); margin-inline: auto; }
 .workspace { display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); align-items: stretch; gap: clamp(1.5rem,5.3vw,5rem); padding-block: clamp(1.8rem,4.8vw,5rem); }
 .intro { max-width: 40rem; margin-block: auto; }
 .eyebrow { margin: 0 0 .85rem; color: var(--blue); font-size: .76rem; font-weight: 730; text-transform: uppercase; letter-spacing: .09em; }
@@ -36,6 +37,30 @@ h1, h2, h3, p { margin-block: 0; }
 h1, .section-intro h2 { font-weight: 610; letter-spacing: -.065em; line-height: 1; text-wrap: balance; }
 h1 { font-size: clamp(3.2rem,5.55vw,5.65rem); margin-bottom: .95rem; }
 h1 em { color: var(--blue); font-style: normal; }
+.studio-hero { position: relative; isolation: isolate; overflow: clip; background: #f5f4f4; }
+.studio-hero dna-review-machine { position: absolute; inset: 0; display: block; z-index: 0; }
+.studio-hero dna-review-machine picture { display: block; height: 100%; }
+.studio-hero .machine-poster { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.studio-hero-inner { position: relative; z-index: 1; pointer-events: none; width: min(calc(100% - 2 * var(--dna-layout-gutter)), var(--dna-layout-content)); min-height: clamp(34rem, 48vw, 49rem); margin-inline: auto; display: grid; align-items: center; }
+.studio-hero-copy { pointer-events: auto; width: min(46%, 37rem); padding-block: 3rem; }
+.studio-hero h1 { font-size: min(var(--dna-type-display), clamp(4rem, 5.15vw, 5.2rem)); line-height: .99; margin-bottom: 1.35rem; }
+.studio-hero .lede { font-size: var(--dna-type-body); max-width: 38ch; color: #414549; }
+.hero-actions { margin-top: 1.5rem; display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1.1rem; }
+.hero-actions .button { background: var(--dna-color-action); }
+.hero-actions .button:hover { background: var(--dna-color-action-hover); }
+.hero-actions .text-action { display: inline-flex; align-items: center; min-height: 44px; font-weight: 620; }
+#generator-title { margin-bottom: .8rem; font-size: var(--dna-type-section); line-height: 1.04; letter-spacing: -.06em; font-weight: 610; }
+@media (max-width: 900px) {
+  .studio-hero { display: flex; flex-direction: column; }
+  .studio-hero-inner { min-height: 0; order: -1; }
+  .studio-hero-copy { width: 100%; max-width: 40rem; padding: 2.5rem 0 1.65rem; }
+  .studio-hero h1 { font-size: clamp(2.25rem, 7vw, 2.75rem); margin-bottom: .85rem; }
+  .studio-hero dna-review-machine { position: relative; z-index: 0; width: 100%; aspect-ratio: 1.48; max-height: 25rem; }
+  .studio-hero .machine-poster { object-position: right center; }
+  .studio-hero dna-review-machine .machine-plane { width: max(165cqw,177.683cqh); }
+  .hero-actions { margin-top: 1.05rem; }
+}
+
 .lede, .section-intro > p:last-child { color: var(--muted); font-size: clamp(1.06rem,1.44vw,1.24rem); line-height: 1.48; max-width: 39ch; }
 .generator { margin-top: 1.65rem; max-width: 31rem; scroll-margin-top: 1rem; }
 label { display: block; margin: 0 0 .35rem; color: var(--ink); font-weight: 620; }
@@ -45,6 +70,11 @@ input::placeholder, textarea::placeholder { color: #64717f; }
 textarea { resize: vertical; }
 .link-help { font-size: .86rem; margin: .35rem 0 .8rem; }
 summary { cursor: pointer; width: fit-content; color: var(--blue); font-weight: 550; }
+.logo-choice { margin-top: .7rem; font-size: .9rem; }
+.logo-choice label { margin-top: .6rem; }
+.logo-choice p { margin-top: .45rem; }
+.logo-choice button { margin-top: .5rem; }
+.print-logo { display:block; width:auto; height:auto; max-width:min(75%,180px); max-height:66px; margin:.6rem auto; }
 .link-help p, .access p { color: var(--muted); margin-top: .32rem; }
 button, .button { display: inline-flex; justify-content: center; align-items: center; gap: .75rem; min-height: 44px; padding: .62rem 1rem; border: 1px solid transparent; border-radius: 8px; background: var(--blue); color: white; font-weight: 620; text-decoration: none; cursor: pointer; transition: background-color 180ms, transform 180ms; }
 button:hover:not(:disabled), .button:hover { background: #103d86; }
@@ -135,7 +165,7 @@ footer { border-top: 1px solid var(--line); color: var(--muted); font-size: .875
 }
 @media print {
   body, main, .workspace { background: white; display: block; margin: 0; padding: 0; max-width: none; }
-  .site-header, .skip, .intro, .actions, .bulk, .guidance, footer, #placeholder { display: none !important; }
+  .site-header, .skip, .studio-hero, .intro, .actions, .bulk, .guidance, footer, #placeholder { display: none !important; }
   .output { border: 0; }
   .sign { margin: 0 auto; width: min(100%, 32rem); padding: 1rem; border: 0; break-inside: avoid; }
   #qr { width: 300px; max-width: 100%; }

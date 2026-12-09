@@ -38,6 +38,45 @@
   business.addEventListener("input", () => {
     $("sign-name").textContent = business.value.trim() || "Share your experience";
   });
+  const logoFile = $("business-logo");
+  const printLogo = $("print-logo");
+  const logoStatus = $("logo-status");
+  let logoUrl = null;
+  function clearLogo() {
+    if (logoUrl) URL.revokeObjectURL(logoUrl);
+    logoUrl = null;
+    logoFile.value = "";
+    printLogo.removeAttribute("src");
+    printLogo.hidden = true;
+    $("remove-logo").hidden = true;
+    logoStatus.textContent = "";
+  }
+  logoFile.addEventListener("change", async () => {
+    const file = logoFile.files[0];
+    if (!file) return;
+    clearLogo();
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      logoStatus.textContent = "Choose a PNG, JPG or WebP under 2 MB.";
+      return;
+    }
+    const source = URL.createObjectURL(file);
+    logoUrl = source;
+    const preview = new Image();
+    preview.src = source;
+    try {
+      await preview.decode();
+      if (logoUrl !== source) return;
+      printLogo.src = source;
+      printLogo.hidden = false;
+      $("remove-logo").hidden = false;
+      logoStatus.textContent = "Logo ready for your printed sign.";
+    } catch {
+      if (logoUrl !== source) return;
+      clearLogo();
+      logoStatus.textContent = "We could not open that image. Please choose another file.";
+    }
+  });
+  $("remove-logo").addEventListener("click", clearLogo);
   form.addEventListener("submit", async event => {
     event.preventDefault();
     clear();

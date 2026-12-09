@@ -4,7 +4,7 @@
 
 1. **Business Performance Audit** (report): Google rating, nearby competitors, review sample, SEO scores, revenue scenario. Editable, printable to PDF.
 2. **QR sign** (after you approve the report): same layout as the Aveiro Bakery sign. PNG (2048×3072) and SVG.
-3. **Customer page** `r/<slug>/`: client logo, 5 stars pre-selected, optional comment, "Post on Google" button to the client's Google review form.
+3. **Customer page** `r/<slug>/`: client logo, rating selected by the visitor, optional comment, "Write a review on Google" button to the client's Google review form.
 
 ## Data sources
 - Google Places API (New) through Maps JavaScript: rating, review count, profile completeness, up to 5 review samples, competitors within 5 km of the same primary type.

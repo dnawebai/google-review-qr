@@ -370,10 +370,31 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
     return n + " - Business Performance Audit";
   }
 
-  /* ---------- customer landing page (pre-selected 5 stars) ---------- */
-  const LANDING_SCRIPT = `"use strict";(()=>{const r=[...document.querySelectorAll('input[name="rating"]')],c=document.getElementById("chosen"),t=document.getElementById("comment"),g=document.getElementById("go"),n=document.getElementById("tip");function paint(){const s=r.find(i=>i.checked)||r[4],v=Number(s.value);r.forEach(i=>i.parentElement.classList.toggle("on",Number(i.value)<=v));c.textContent=v+" / 5 selected";}r.forEach(i=>i.addEventListener("change",paint));paint();g.addEventListener("click",e=>{const x=t.value.trim();if(!x||!navigator.clipboard)return;e.preventDefault();const go=()=>{location.href=g.href;};navigator.clipboard.writeText(x).then(()=>{n.textContent="Comment copied. Paste it on Google.";setTimeout(go,800);},go);});})();`;
+  /* ---------- customer landing page ---------- */
+  const LANDING_SCRIPT = `"use strict";
+const ratings = [...document.querySelectorAll('input[name="rating"]')];
+const chosen = document.getElementById("chosen");
+const comment = document.getElementById("comment");
+const google = document.getElementById("go");
+function showRating() {
+  const selected = ratings.find(radio => radio.checked);
+  const value = selected ? Number(selected.value) : 0;
+  for (const radio of ratings) {
+    radio.parentElement.classList.toggle("on", Number(radio.value) <= value);
+  }
+  chosen.textContent = value ? value + " / 5 selected" : "Choose a rating or continue directly to Google.";
+}
+for (const radio of ratings) radio.addEventListener("change", showRating);
+showRating();
+google.addEventListener("click", event => {
+  const text = comment.value.trim();
+  if (!text || !navigator.clipboard) return;
+  event.preventDefault();
+  const openGoogle = () => location.assign(google.href);
+  navigator.clipboard.writeText(text).then(openGoogle, openGoogle);
+});`;
 
-  const LANDING_SCRIPT_HASH = "DyoUyEjd8uz3Tw8kKQ+dbvbStVmAIJ1n295Sbn+FfnQ="; /* sha256 of LANDING_SCRIPT, checked by test.cjs */
+  const LANDING_SCRIPT_HASH = "okQxFdfMt+TE7F/Sx1uNEZn6JcNNyOuyJdITEGTQ0uc="; /* sha256 of LANDING_SCRIPT, checked by test.cjs */
 
   function wordmarkHTML(name, accent) {
     const words = String(name).trim().split(/\s+/);
@@ -388,7 +409,7 @@ footer{display:flex;justify-content:space-between;border-top:1px solid #e3e8ef;m
     if (c.logoSvg) logo = c.logoSvg;
     else if (c.logoDataUri && /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(c.logoDataUri)) logo = `<img class="logo" src="${c.logoDataUri}" alt="${esc(c.name)}">`;
     else logo = wordmarkHTML(c.name, accent);
-    const stars = [1, 2, 3, 4, 5].map(v => `<label class="star"><input type="radio" name="rating" value="${v}" aria-label="${v} star${v > 1 ? "s" : ""}"${v === 5 ? " checked" : ""}><span aria-hidden="true">★</span></label>`).join("");
+    const stars = [1, 2, 3, 4, 5].map(v => `<label class="star"><input type="radio" name="rating" value="${v}" aria-label="${v} star${v > 1 ? "s" : ""}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="m12 2.3 2.94 5.95 6.57.95-4.75 4.64 1.12 6.54L12 17.3l-5.88 3.08 1.12-6.54L2.49 9.2l6.57-.95z"/></svg></label>`).join("");
     return `<!doctype html>
 <html lang="en">
 <head>
@@ -407,15 +428,21 @@ h1{margin:4px 0 14px;font-size:inherit}.logo{display:block;width:min(260px,90%);
 .lead{font-size:18px;margin:0 0 18px}.lead strong{font-weight:700}
 fieldset{border:0;margin:0;padding:0}legend{font-weight:700;font-size:19px;margin:0 auto 6px}
 .choices{display:flex;justify-content:center;gap:clamp(0px,1.5vw,6px)}.star{position:relative;cursor:pointer}
-.star input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.star span{display:inline-block;font-size:clamp(36px,11vw,52px);line-height:1.2;color:#d5d9de;transition:color 150ms ease,transform 160ms cubic-bezier(.23,1,.32,1)}.star:active span{transform:scale(.9)}
-.star.on span{color:${accent}}.star input:focus-visible+span{outline:3px solid #1967d2;border-radius:6px}
-#chosen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.star input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.star svg{display:inline-block;font-size:clamp(36px,11vw,52px);line-height:1.2;color:#d5d9de;transition:color 150ms ease,transform 160ms cubic-bezier(.23,1,.32,1)}.star:active svg{transform:scale(.9)}
+.star.on svg{color:${accent}}.star input:focus-visible+svg{outline:3px solid #1967d2;border-radius:6px}
+#chosen{margin:.4rem 0 0;color:#5f6368;font-size:.875rem;min-height:1.5em}
 label.c{display:block;text-align:left;font-weight:700;font-size:18px;margin:22px 0 8px}
 textarea{display:block;width:100%;min-height:96px;font:inherit;border:1px solid #bdc1c6;border-radius:12px;padding:12px;resize:vertical}
 textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
 .primary{display:block;margin-top:18px;background:#1967d2;border-radius:12px;padding:15px;color:#fff;font-weight:700;font-size:18px;text-decoration:none;transition:transform 160ms cubic-bezier(.23,1,.32,1)}.primary:active{transform:scale(.97)}
 .primary:focus-visible{outline:3px solid #202124;outline-offset:4px}
 .tip{font-size:13px;color:#5f6368;margin:12px 0 0}
+.choices .star{display:grid;place-items:center;width:clamp(44px,11vw,52px);height:clamp(44px,11vw,52px);flex:none}
+.star svg{width:100%;height:100%;pointer-events:none}
+.star:not(.on) svg path{fill:#fff;stroke:#64717e;stroke-width:1.55;stroke-linejoin:round}
+.star.on svg path{stroke:#46505a;stroke-width:.9;stroke-linejoin:round}
+.choices .star input{width:100%;height:100%}
+@media(prefers-reduced-motion:reduce){.star svg,.primary{transition:none}}
 </style>
 </head>
 <body>
@@ -423,11 +450,11 @@ textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
 <h1>${logo}</h1>
 <p class="lead"><strong>Your feedback helps ${esc(c.name)} <em>grow</em>.</strong><br>Every voice makes a difference!</p>
 <fieldset><legend>Rate your experience</legend><div class="choices">${stars}</div></fieldset>
-<p id="chosen" aria-live="polite">5 / 5 selected</p>
+<p id="chosen" aria-live="polite">Choose a rating or continue directly to Google.</p>
 <label class="c" for="comment">Optional comment</label>
 <textarea id="comment" maxlength="4000" placeholder="Write about your own experience"></textarea>
-<a id="go" class="primary" href="${esc(c.review)}" rel="noopener noreferrer">Post on Google</a>
-<p class="tip" id="tip">On Google, tap your stars and paste your comment to post.</p>
+<a id="go" class="primary" href="${esc(c.review)}" rel="noopener noreferrer">Write a review on Google</a>
+<p class="tip" id="tip">Google opens its review form. Choose your rating there and paste any comment you wrote here.</p>
 </main>
 <script>${LANDING_SCRIPT}</script>
 </body>

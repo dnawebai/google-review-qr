@@ -54,6 +54,9 @@ class ReviewQRTests(unittest.TestCase):
     def test_studio_assets(self):
         for filename, mime in (
             ("dna-mark.svg", "image/svg+xml"),
+            ("dna-system/tokens.css", "text/css; charset=utf-8"),
+            ("machine/review-machine-poster.webp", "image/webp"),
+            ("machine/review-machine-mobile.webp", "image/webp"),
             ("reception-counter.webp", "image/webp"),
             ("studio-qr.png", "image/png"),
         ):

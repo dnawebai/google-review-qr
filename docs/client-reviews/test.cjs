@@ -5,6 +5,20 @@ const C = require("./core.js"), qrcode = require("../vendor/qrcode-generator.js"
 // CSP hash in the landing page matches the inline script
 assert.equal(crypto.createHash("sha256").update(C.LANDING_SCRIPT).digest("base64"), C.LANDING_SCRIPT_HASH);
 
+// Existing printed signs must still resolve to the configured business after a template change.
+const fs = require("node:fs");
+const path = require("node:path");
+const clientDir = path.resolve(__dirname, "../../clients");
+for (const name of fs.readdirSync(clientDir).filter(name => name.endsWith(".json"))) {
+  const client = JSON.parse(fs.readFileSync(path.join(clientDir, name), "utf8"));
+  const published = fs.readFileSync(path.join(__dirname, "../r", client.slug, "index.html"), "utf8");
+  const target = client.review || C.reviewFromPlaceId(client.placeId);
+  assert(published.includes('id="go" class="primary" href="' + C.esc(target) + '"'));
+  assert(!/type="radio"[^>]*\bchecked/.test(published));
+  assert(published.includes("<script>" + C.LANDING_SCRIPT + "</script>"));
+  assert(published.includes("sha256-" + C.LANDING_SCRIPT_HASH));
+}
+
 // input parsing
 assert.equal(C.parseInput("ChIJ4WNZeE5dK4gRlYtszhMUFUY").review, "https://search.google.com/local/writereview?placeid=ChIJ4WNZeE5dK4gRlYtszhMUFUY");
 const maps = C.parseInput("https://www.google.com/maps/place/Aveiro+Bakery/@43.4337,-79.7310,17z/data=!3m1");
@@ -42,9 +56,11 @@ const html = C.reportDocument(d);
 assert(html.includes("Aveiro &lt;Bakery&gt;") && !html.includes("Aveiro <Bakery>"));
 assert(html.includes("+2.0% to +3.6%") && html.includes("+$25k to +$45k / year"));
 
-// landing page: 5 stars pre-selected, links only to Google, escapes names
+// All five initially empty choices hand off to the same Google destination.
 const page = C.landingHTML({ name: "Tom & Jerry's", review: "https://g.page/r/Abc123/review", accent: "#123456" });
-assert(page.includes('value="5" aria-label="5 stars" checked'));
+assert.equal((page.match(/type="radio" name="rating"/g) || []).length, 5);
+assert(!/type="radio"[^>]*\bchecked/.test(page));
+assert(page.includes('Write a review on Google'));
 assert(page.includes('href="https://g.page/r/Abc123/review"'));
 assert(page.includes("Tom &amp; Jerry&#39;s"));
 assert.throws(() => C.landingHTML({ name: "x", review: "https://evil.example/review" }));
