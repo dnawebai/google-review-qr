@@ -574,13 +574,39 @@
       await useLogo(r.logo, "We found your logo on " + r.from + ". Not the right one? Upload yours.");
     } catch { if (current === rep) paintLogoPanel("Upload your logo: PNG, JPG, WebP or SVG. We trim the empty edges and fit it to the sign."); }
   }
+  async function requireQrAuthorization() {
+    const report = current;
+    if (!report?.id || !report.full || !report.paid) {
+      toast("Complete payment before activating your QR code.");
+      return false;
+    }
+    try {
+      const result = await api("qr_authorization", { id: report.id });
+      if (current !== report) return false;
+      if (result.authorized !== true) {
+        toast("Connect and verify your Google Business Profile before activating your QR code.");
+        return false;
+      }
+      return true;
+    } catch {
+      toast("QR authorization could not be verified. Please try again.");
+      return false;
+    }
+  }
   async function downloadPng() {
+    if (!(await requireQrAuthorization())) return;
     const c = await svgToCanvas(posterSvg, 2);
     c.toBlob(b => save(b, model.name + " - QR review sign.png"), "image/png");
   }
   $("dlPng").onclick = downloadPng;
-  $("dlSvg").onclick = () => save(new Blob([posterSvg], { type: "image/svg+xml" }), model.name + " - QR review sign.svg");
-  $("copyLink").onclick = () => navigator.clipboard.writeText(landingUrl()).then(() => toast("Link copied: " + landingUrl()));
+  $("dlSvg").onclick = async () => {
+    if (!(await requireQrAuthorization())) return;
+    save(new Blob([posterSvg], { type: "image/svg+xml" }), model.name + " - QR review sign.svg");
+  };
+  $("copyLink").onclick = async () => {
+    if (!(await requireQrAuthorization())) return;
+    navigator.clipboard.writeText(landingUrl()).then(() => toast("Link copied: " + landingUrl()));
+  };
 
   /* ---------- buying ---------- */
   document.addEventListener("click", async e => {
