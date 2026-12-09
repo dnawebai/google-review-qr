@@ -48,8 +48,13 @@ summary { cursor: pointer; width: fit-content; color: var(--blue); font-weight: 
 .link-help p, .access p { color: var(--muted); margin-top: .32rem; }
 button, .button { display: inline-flex; justify-content: center; align-items: center; gap: .75rem; min-height: 44px; padding: .62rem 1rem; border: 1px solid transparent; border-radius: 8px; background: var(--blue); color: white; font-weight: 620; text-decoration: none; cursor: pointer; transition: background-color 180ms, transform 180ms; }
 button:hover:not(:disabled), .button:hover { background: #103d86; }
-button span[aria-hidden] { font-size: 1.16em; transition: transform 180ms; }
-button:hover span[aria-hidden] { transform: translate(2px,-2px); }
+.action-arrow {
+  display: inline-block; position: relative; width: .62em; height: .62em; flex: none;
+  border-top: 1.5px solid currentColor; border-right: 1.5px solid currentColor; vertical-align: .04em;
+  transition: transform 180ms;
+}
+.action-arrow::after { content: ""; position: absolute; top: -1px; right: 0; height: 1.5px; width: 135%; background: currentColor; transform-origin: right; transform: rotate(-45deg); }
+button:hover .action-arrow { transform: translate(2px,-2px); }
 button:disabled { cursor: default; background: #e7edf4; color: #526171; }
 #generate { margin-top: .9rem; }
 #status:not(:empty), #bulk-status:not(:empty) { margin-top: .7rem; color: #244e38; }

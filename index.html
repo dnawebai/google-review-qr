@@ -29,7 +29,7 @@
         <details class="link-help" id="link-help"><summary>Where do I find my link?</summary><p>In your Google Business Profile, open <strong>Read reviews</strong>, then <strong>Get more reviews</strong>. Copy the link and paste it here.</p></details>
         <label for="business">Business name <small>(optional)</small></label>
         <input id="business" maxlength="100" placeholder="Name to print on the sign" autocomplete="organization">
-        <button type="submit" id="generate">Generate QR code <span aria-hidden="true">↗</span></button>
+        <button type="submit" id="generate">Generate QR code <span class="action-arrow" aria-hidden="true"></span></button>
         <p id="status" role="status" aria-live="polite"></p>
       </form>
     </section>
@@ -55,7 +55,7 @@
           <a id="png" class="button" download="google-review-qr.png">Download PNG</a>
           <button id="svg" type="button" class="secondary">Download SVG</button>
           <button id="print" type="button" class="secondary">Print sign</button>
-          <a id="test-link" target="_blank" rel="noopener noreferrer">Open Google review form ↗</a>
+          <a id="test-link" target="_blank" rel="noopener noreferrer">Open Google review form <span class="action-arrow" aria-hidden="true"></span></a>
         </div>
       </div>
     </section>
@@ -76,7 +76,7 @@
           <input id="lookup-token" type="password" autocomplete="off" maxlength="256">
           <p class="small">Name and website searches need Google Places access. Direct Google review links and Maps links with a Place ID work without a code.</p>
         </details>
-        <button type="submit" id="find-businesses">Find businesses <span aria-hidden="true">↗</span></button>
+        <button type="submit" id="find-businesses">Find businesses <span class="action-arrow" aria-hidden="true"></span></button>
       </form>
       <p id="bulk-status" role="status" aria-live="polite"></p><div id="matches"></div>
       <h3>Confirmed locations <span id="selected-count">0</span></h3>
@@ -88,7 +88,7 @@
   <section class="guidance">
     <h2>Can a customer edit their review?</h2>
     <p>Yes. In Google Maps, open your profile and find the review under <strong>Reviews</strong>. Use the three-dot menu to choose <strong>Edit review</strong>, then update the rating, comments or photos.</p>
-    <a href="https://support.google.com/maps/answer/6230175" target="_blank" rel="noopener noreferrer">Google’s editing instructions ↗</a>
+    <a href="https://support.google.com/maps/answer/6230175" target="_blank" rel="noopener noreferrer">Google’s editing instructions <span class="action-arrow" aria-hidden="true"></span></a>
   </section>
 </main>
 <footer><a class="brand" href="/"><img width="26" height="26" src="/assets/dna-mark.svg" alt="">DNA WEB</a><span>Open source · MIT · Independent of Google</span></footer>
