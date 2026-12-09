@@ -70,3 +70,7 @@ Direct review URLs and Maps URLs with explicit Place IDs work without the API ke
 ## Authorized review monitoring
 
 The optional [Google Business Profile exporter and Hermes skill](integrations/hermes/README.md) provide a read-only review snapshot for the Review Insights dashboard and a draft-only owner-response workflow. Live use requires authorization from the business owner or manager and a private runtime. No Google review or reply is submitted by this integration.
+
+### Preview verification
+
+The redesigned generator keeps the printable sign, individual PNG and SVG downloads, and the ZIP bundle. Test with a public review URL, download a sign and scan the generated code. The hosted generator serves the root tool. The current DNA WEB audit and package workflow is available at https://dnaweb.ai/reviews/qr/.
