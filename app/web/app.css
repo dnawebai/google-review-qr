@@ -184,7 +184,7 @@ label.btn{cursor:pointer}
 
 /* Shared DNA WEB presentation for the standalone audit and account views. */
 @media screen {
-  :root { --ink: #202124; --muted: #4b5866; --blue: #174ea6; --blue2: #103d86; --line: #d5dee7; --bg: #f7faff; }
+  :root { --ink: #202124; --muted: #5f6368; --blue: #1a73e8; --blue2: #185abc; --line: #dadce0; --bg: #f8f9fa; --green: #188038; --red: #c5221f; }
   .top { background: #fff; box-shadow: none; }
   main { max-width: 1280px; }
   .hero { gap: clamp(1.4rem, 4vw, 4rem); }

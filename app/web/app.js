@@ -22,7 +22,7 @@
   }
   function show(view) {
     for (const v of ["start", "scan", "result", "mine"]) $(v).hidden = v !== view;
-    $("how").hidden = $("made").hidden = $("pricing").hidden = $("faq").hidden = view === "scan";
+    document.querySelectorAll("[data-band]").forEach(el => (el.hidden = view === "scan"));
     if (view !== "scan") scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Client Reviews QR · Free Google Business Performance Audit · DNA WEB</title>
+<title>Reviews &amp; QR · Your reputation. Your next customer. · DNA WEB</title>
 <meta name="description" content="Paste your Google Maps link and get a free business performance audit: Google rating, local competitors, website SEO, mobile speed and the revenue you could gain. Then get a branded QR sign that brings you more 5-star reviews.">
 <meta property="og:title" content="How does your business perform on Google? Free audit in 30 seconds.">
 <meta property="og:description" content="Rating, competitors, SEO, mobile speed and your revenue opportunity, plus a QR sign that grows your Google reviews.">
@@ -15,10 +15,11 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://dnaweb.ai/reviews/qr/">
 <link rel="apple-touch-icon" href="/reviews/qr/apple-touch-icon.png">
-<meta name="theme-color" content="#f4f8fe">
+<meta name="theme-color" content="#ffffff">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"DNA WEB","url":"https://dnaweb.ai/reviews/qr/","logo":"https://dnaweb.ai/reviews/qr/og.jpg"},{"@type":"Service","name":"Client Reviews QR","provider":{"@type":"Organization","name":"DNA WEB"},"description":"Free Google business performance audit and a branded QR sign that helps local businesses get more 5-star Google reviews.","offers":[{"@type":"Offer","name":"Full report","price":"49","priceCurrency":"USD"},{"@type":"Offer","name":"Review Booster Kit","price":"197","priceCurrency":"USD"}]}]}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%232563eb'/%3E%3Ctext x='32' y='43' font-size='32' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'%3E%E2%98%85%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/reviews/qr/app.css">
+<link rel="stylesheet" href="/reviews/qr/landing.css">
 </head>
 <body>
 <header class="top">
@@ -46,34 +47,103 @@
   </nav>
 </header>
 
+<nav class="pnav" aria-label="Reviews and QR products">
+  <div class="pnav-in">
+    <a href="/reviews/qr/#start" aria-current="page">Overview</a>
+    <a href="/reviews/qr/#how">Review QR</a>
+    <a href="/reviews/qr/#reports">Reputation reports</a>
+    <a href="/reviews/qr/#competitors">Competitor analysis</a>
+    <a href="/reviews/qr/#protect">DNA WEB Protect</a>
+    <a href="/reviews/qr/#pricing">Pricing</a>
+    <a href="/reviews/qr/?mine=1">Account</a>
+  </div>
+</nav>
+
 <main>
 <!-- 1. Start -->
 <section id="start" class="view hero">
   <div class="hero-copy">
-    <p class="eyebrow">Free audit · 30 seconds · no credit card</p>
-    <h1>How does your business perform on <span class="g">Google</span>?</h1>
-    <p class="lede">Paste your Google Maps link. We check your rating, your local competitors, your website SEO and mobile speed, then show how much revenue better reviews could bring you.</p>
+    <p class="pill">Reviews &amp; QR · by DNA WEB</p>
+    <h1>Your reputation. <span>Your next customer.</span></h1>
+    <p class="lede">Collect authentic Google reviews, understand your online reputation and protect your business with AI.</p>
+    <div class="hero-ctas">
+      <a class="btn primary lg" href="#go" id="ctaQr">Get your review QR code</a>
+      <a class="btn ghost lg" href="https://dnaweb.ai/business-packages#package-protect">Explore DNA WEB Protect</a>
+    </div>
     <form id="go" class="go" autocomplete="off">
-      <label for="q" class="sr">Google Maps link or business name and city</label>
+      <label for="q" class="go-label">Find your business on Google</label>
       <div class="field">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
-        <input id="q" name="q" type="text" inputmode="url" placeholder="Google Maps link or business name" required minlength="3">
-        <button class="btn primary" type="submit">Analyze my business</button>
+        <input id="q" name="q" type="text" inputmode="url" placeholder="Business name and city, or Google Maps link" required minlength="3">
+        <button class="btn primary" type="submit">Start free</button>
       </div>
       <p class="err" id="goErr" role="alert" hidden></p>
-      <p class="try">No link handy? <button type="button" class="link" id="tryExample">Try a real example (Casa Cipriani, New York)</button></p>
+      <p class="try">Free audit and QR preview, no credit card. <button type="button" class="link" id="tryExample">See a real example (Casa Cipriani, New York)</button></p>
+      <details class="howto">
+        <summary id="howtoT">What do I paste?</summary>
+        <ol>
+          <li><b>On your phone:</b> open Google Maps, search your business, tap <b>Share</b> then <b>Copy link</b>. It looks like <code>https://maps.app.goo.gl/AbC123</code>.</li>
+          <li><b>On a computer:</b> search your business on <a href="https://www.google.com/maps" target="_blank" rel="noopener">google.com/maps</a>, click it, and copy the address bar. It starts with <code>google.com/maps/place/…</code>.</li>
+          <li><b>Or simply type</b> the business name and city, e.g. <code>Casa Cipriani New York</code>.</li>
+        </ol>
+        <p class="note">Make sure the link opens your business card (name, stars, address), not just a map area.</p>
+      </details>
     </form>
   </div>
-  <aside class="howto" aria-labelledby="howtoT">
-    <h2 id="howtoT">What do I paste?</h2>
-    <p class="sub">The link to <b>your business on Google Maps</b>. Any of these works:</p>
-    <ol>
-      <li><b>On your phone:</b> open Google Maps, search your business, tap <b>Share</b> then <b>Copy link</b>. It looks like <code>https://maps.app.goo.gl/AbC123</code>.</li>
-      <li><b>On a computer:</b> search your business on <a href="https://www.google.com/maps" target="_blank" rel="noopener">google.com/maps</a>, click it, and copy the address bar. It starts with <code>google.com/maps/place/…</code>.</li>
-      <li><b>Or simply type</b> the business name and city, e.g. <code>Casa Cipriani New York</code>.</li>
-    </ol>
-    <p class="note">Tip: make sure the link opens your business card (name, stars, address), not just a map area.</p>
-  </aside>
+
+  <figure class="stage" aria-labelledby="stageCap" data-scene="qr">
+    <figcaption id="stageCap" class="stage-cap"><span class="dot" aria-hidden="true"></span>Product preview · illustrative sample data</figcaption>
+    <div class="stage-cards">
+      <article class="sc sc-dash" data-card="dash" aria-label="Sample reputation dashboard">
+        <header><b>Reputation overview</b><span class="chip">Sample</span></header>
+        <div class="dash-top">
+          <div><small>Google rating</small><strong>4.6</strong><span class="stars" aria-hidden="true">★★★★★</span></div>
+          <div><small>Total reviews</small><strong>312</strong><span class="up">+18 this month</span></div>
+        </div>
+        <div class="dist" aria-label="Rating distribution, sample">
+          <div><span>5</span><i style="--w:78%"></i></div><div><span>4</span><i style="--w:14%"></i></div><div><span>3</span><i style="--w:4%"></i></div><div><span>2</span><i style="--w:2%"></i></div><div><span>1</span><i style="--w:3%"></i></div>
+        </div>
+        <div class="comp" aria-label="Competitor comparison, sample">
+          <small>Nearby competitors</small>
+          <div class="you"><span>You</span><i style="--w:92%"></i><b>4.6</b></div>
+          <div><span>Peer A</span><i style="--w:88%"></i><b>4.4</b></div>
+          <div><span>Peer B</span><i style="--w:84%"></i><b>4.2</b></div>
+        </div>
+        <svg class="spark" viewBox="0 0 200 44" aria-hidden="true"><path d="M0 38 L20 34 L40 35 L60 28 L80 30 L100 22 L120 24 L140 16 L160 18 L180 9 L200 6" fill="none" stroke="#1A73E8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <footer><span class="live-dot" aria-hidden="true"></span>AI monitoring on · last checked 2 h ago</footer>
+      </article>
+
+      <article class="sc sc-sign" data-card="qr" aria-label="Sample branded QR sign">
+        <div class="sign-logo">Your logo</div>
+        <p class="sign-h">Enjoyed your visit?</p>
+        <div class="sign-qr" id="stageQr" aria-hidden="true"></div>
+        <p class="sign-s">Scan to review us on Google</p>
+        <span class="sign-ok">✓ Destination verified</span>
+      </article>
+
+      <article class="sc sc-phone" data-card="guest" aria-label="Sample customer review page on a phone">
+        <div class="ph-notch" aria-hidden="true"></div>
+        <p class="ph-name">Your business</p>
+        <p class="ph-q">Rate your experience</p>
+        <div class="ph-stars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="ph-box" aria-hidden="true">Optional comment</div>
+        <span class="ph-btn">Write a review on Google ↗</span>
+        <p class="ph-tip">Every rating opens the same Google form.</p>
+      </article>
+
+      <article class="sc sc-guard" data-card="protect" aria-label="Sample Protect alert">
+        <span class="g-ic" aria-hidden="true">!</span>
+        <div><b>Review flagged for assessment</b><small>Evidence saved · policy check pending</small></div>
+      </article>
+    </div>
+    <div class="stage-tabs" role="tablist" aria-label="Preview a part of the product">
+      <button role="tab" aria-selected="true" data-to="qr">QR sign</button>
+      <button role="tab" aria-selected="false" data-to="guest">Guest journey</button>
+      <button role="tab" aria-selected="false" data-to="dash">Dashboard</button>
+      <button role="tab" aria-selected="false" data-to="protect">Protect</button>
+      <button class="stage-pause" type="button" aria-pressed="false" aria-label="Pause the preview"><span aria-hidden="true">❚❚</span></button>
+    </div>
+  </figure>
 </section>
 
 <!-- 2. Scanning -->
@@ -184,18 +254,92 @@
   </div>
 </section>
 
+<!-- Facts strip -->
+<section class="facts" data-band aria-label="What every free audit includes">
+  <div class="rules" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="facts-grid">
+    <div class="fact reveal" style="--c:#4285F4"><b><small>Up to</small>20</b><span>nearby competitors benchmarked</span></div>
+    <div class="fact reveal" style="--c:#EA4335"><b>10</b><span>website SEO checks per audit</span></div>
+    <div class="fact reveal" style="--c:#FBBC05"><b>Every</b><span>QR code decoded and tested before you print</span></div>
+  </div>
+</section>
+
 <!-- How it works -->
-<section id="how" class="band">
-  <h2>From Google Maps link to more 5-star reviews</h2>
-  <div class="how3">
-    <div><b>1</b><h3>Free audit</h3><p>Paste your Maps link. We read your Google listing, benchmark up to 20 nearby competitors, run 10 website SEO checks and Google's mobile speed test.</p></div>
-    <div><b>2</b><h3>Your branded QR sign</h3><p>Your logo goes on a print-ready sign, found on your website or uploaded by you. The QR opens your own page where visitors choose a rating and can continue to Google. We test every code automatically.</p></div>
-    <div><b>3</b><h3>We set up Google for you</h3><p>With the Kit, our team configures your Google Business Profile by hand: categories, hours, photos, products and the review link. That is the only manual step; we tell you exactly what we need.</p></div>
+<section id="how" class="band path" data-band aria-labelledby="howTitle">
+  <div class="sec-head reveal">
+    <p class="pill">Review QR generator</p>
+    <h2 id="howTitle">From your Google listing to a sign that works</h2>
+    <p class="sub">Seven steps, most of them automatic. Your QR codes always open your own Google review form.</p>
+  </div>
+  <ol class="steps7">
+    <li class="reveal"><b>1</b><div><h3>Find your business</h3><p>Search by name and city, or paste your Google Maps or review link.</p></div></li>
+    <li class="reveal"><b>2</b><div><h3>Confirm it is you</h3><p>We show the name, address and rating Google holds for the listing, so you can check it is the right place.</p></div></li>
+    <li class="reveal"><b>3</b><div><h3>Add your logo</h3><p>We look for it on your website, or you upload a PNG, JPG, WebP or SVG. Its colours are never changed.</p></div></li>
+    <li class="reveal"><b>4</b><div><h3>Generate the QR code</h3><p>A branded code that opens your hosted review page.</p></div></li>
+    <li class="reveal"><b>5</b><div><h3>See the printable sign</h3><p>A print-ready sign with your logo and clear instructions for guests.</p></div></li>
+    <li class="reveal"><b>6</b><div><h3>Verify the destination</h3><p>We decode the finished code and check it opens the review form of the business you confirmed.</p></div></li>
+    <li class="reveal"><b>7</b><div><h3>Download or print</h3><p>Print PNG and SVG files, plus a one-page report you can save as PDF.</p></div></li>
+  </ol>
+  <p class="center"><a class="btn primary lg" href="#go">Get your review QR code</a></p>
+</section>
+
+<!-- Guest journey -->
+<section id="journey" class="band journey" data-band aria-labelledby="journeyTitle">
+  <div class="journey-copy reveal">
+    <p class="pill green">Customer review page</p>
+    <h2 id="journeyTitle">Honest feedback, without pressure</h2>
+    <p class="sub">Guests land on a fast page in your colours. They pick any rating, or none, and continue to Google to write their own review.</p>
+    <ul class="checks">
+      <li>No rating is ever preselected.</li>
+      <li>Every rating leads to the same Google review form. Unhappy guests are never filtered out.</li>
+      <li>Nothing is posted for your customers. They write and submit on Google themselves.</li>
+      <li>We never say a review was published unless we can verify it.</li>
+    </ul>
+  </div>
+  <div class="journey-phones reveal" aria-hidden="true">
+    <div class="jp"><span class="jp-step">1 · Scan</span><div class="jp-qr" id="journeyQr"></div></div>
+    <div class="jp"><span class="jp-step">2 · Rate</span><div class="ph-stars big"><i></i><i></i><i></i><i></i><i></i></div><span class="ph-btn">Write a review on Google ↗</span></div>
+    <div class="jp"><span class="jp-step">3 · Google</span><div class="jp-g"><span class="gdots"><i></i><i></i><i></i><i></i></span><small>Google’s own review form</small></div></div>
+  </div>
+</section>
+
+<!-- Reports and competitors -->
+<section id="reports" class="band reports" data-band aria-labelledby="reportsTitle">
+  <div class="sec-head reveal">
+    <p class="pill">Reputation reports</p>
+    <h2 id="reportsTitle">A one-page report you can act on</h2>
+    <p class="sub">Every figure names its source and the date it was read. When Google does not publish a number, the report says it is unavailable instead of guessing.</p>
+  </div>
+  <div class="rep-grid">
+    <article class="rep-card reveal"><span class="dot" style="--c:#4285F4"></span><h3>Rating and reviews</h3><p>Your Google rating, review count and, where Google publishes it, the exact one-to-five-star breakdown.</p></article>
+    <article class="rep-card reveal" id="competitors"><span class="dot" style="--c:#EA4335"></span><h3>Competitor analysis</h3><p>Up to 20 nearby businesses in your category, ranked by rating and review volume, with how many rate higher than you.</p></article>
+    <article class="rep-card reveal"><span class="dot" style="--c:#FBBC05"></span><h3>Website and speed</h3><p>Ten on-page SEO checks on your homepage and Google’s own mobile PageSpeed score.</p></article>
+    <article class="rep-card reveal"><span class="dot" style="--c:#34A853"></span><h3>Revenue scenarios</h3><p>Modelled estimates, clearly separated from measured facts, with the assumptions written out.</p></article>
+  </div>
+</section>
+
+<!-- Protect -->
+<section id="protect" class="protect" data-band aria-labelledby="protectTitle">
+  <div class="protect-card reveal">
+    <div class="protect-copy">
+      <p class="pill dark">DNA WEB Protect</p>
+      <h2 id="protectTitle">Stay ahead of suspicious reviews</h2>
+      <p>AI-assisted review monitoring for your Google listing, with ReviewGuard. We help you tell honest criticism apart from content that may break Google’s policies, and keep the evidence organised.</p>
+      <a class="btn light lg" href="https://dnaweb.ai/business-packages#package-protect">Explore DNA WEB Protect</a>
+    </div>
+    <ul class="protect-list">
+      <li>Authorised review monitoring and alerts</li>
+      <li>Suspicious review analysis with saved evidence</li>
+      <li>Policy eligibility assessment</li>
+      <li>Merchant response drafts for your approval</li>
+      <li>Supported reporting workflows and case status</li>
+    </ul>
+    <p class="protect-fine">Negative feedback from real customers is legitimate and stays. Google decides what is removed; DNA WEB cannot guarantee any removal.</p>
   </div>
 </section>
 
 <!-- Made for local businesses -->
-<section id="made" class="made" aria-labelledby="madeTitle">
+<section id="made" class="made" data-band aria-labelledby="madeTitle">
   <div class="made-head">
     <p class="eyebrow">Made for local businesses</p>
     <h2 id="madeTitle">Built for the places your customers love</h2>
@@ -208,7 +352,7 @@
 </section>
 
 
-<section id="pricing" class="band alt">
+<section id="pricing" class="band alt" data-band>
   <h2>Simple pricing, one-time</h2>
   <p class="sub center">Prices in US dollars. One-time payments, no subscription.</p>
   <ul class="trust" aria-label="Why businesses trust us">
@@ -237,7 +381,7 @@
   </div>
 </section>
 
-<section id="faq" class="band">
+<section id="faq" class="band" data-band>
   <h2>Questions, answered</h2>
   <div class="faq">
     <details><summary>Is the audit really free?</summary><p>Yes. The audit, the QR sign preview and the automatic QR test are free, with no credit card. You only pay if you want the full report or the Review Booster Kit.</p></details>
@@ -246,6 +390,14 @@
     <details><summary>What do you need from me for the Google setup?</summary><p>After payment we email you a manager address to add to your Google Business Profile, and a short list of what we need (photos, hours, services). That is the only manual step; we do the rest within 48 hours.</p></details>
     <details><summary>Can I use my own logo?</summary><p>Yes. We look for your logo on your website and put it on the sign automatically. You can upload a different one at any time: PNG, JPG, WebP or SVG. We trim and fit it; your logo's colours are never changed.</p></details>
     <details><summary>What if I am not happy?</summary><p>Every purchase has a 7-day money-back guarantee: email <a href="mailto:info@dnaweb.ai">info@dnaweb.ai</a> within 7 days and we refund you in full, no questions asked. See our <a href="/reviews/qr/refunds">refund policy</a>.</p></details>
+  </div>
+</section>
+
+<section class="final" data-band aria-labelledby="finalTitle">
+  <div class="final-card reveal">
+    <h2 id="finalTitle">Your next customer is reading your reviews</h2>
+    <p>Run the free audit, check your QR sign and decide from there. No credit card.</p>
+    <a class="btn light lg" href="#go">Get your review QR code</a>
   </div>
 </section>
 </main>
@@ -296,5 +448,6 @@
 <script src="/reviews/qr/vendor/jsQR.js"></script>
 <script src="/reviews/qr/core.js"></script>
 <script src="/reviews/qr/app.js"></script>
+<script src="/reviews/qr/landing.js"></script>
 </body>
 </html>
