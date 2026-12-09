@@ -171,7 +171,7 @@ async function starBreakdown(placeId: string, placesCount: number | null): Promi
   const apiKey = await setting("stars_api_key");
   try {
     const u = base.replace(/\/+$/, "") + "/api/v1/stars?place_id=" + encodeURIComponent(placeId) + "&lang=en";
-    const r = await fetch(u, { headers: apiKey ? { "X-API-Key": apiKey } : {}, signal: AbortSignal.timeout(30000) });
+    const r = await fetch(u, { headers: apiKey ? { "X-API-Key": apiKey } : {}, signal: AbortSignal.timeout(60000) });
     if (!r.ok) { console.warn("stars", placeId, r.status); return null; }
     const j = await r.json();
     if (j?.place_id !== placeId) return null;
