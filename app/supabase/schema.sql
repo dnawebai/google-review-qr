@@ -87,3 +87,37 @@ revoke all on function public.crq_hit(text, int, int) from public, anon, authent
 revoke all on function public.crq_email_exists(text) from public, anon, authenticated;
 grant execute on function public.crq_hit(text, int, int) to service_role;
 grant execute on function public.crq_email_exists(text) to service_role;
+
+
+-- Google Business Profile authorization foundation. Only trusted server code may
+-- populate this table after validating the owner's OAuth connection and place ID.
+-- Never use manually assigned setup_status as proof of authorization.
+create table if not exists public.crq_google_authorizations (
+  report_id uuid primary key references public.crq_reports(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  connection_id text not null,
+  google_account_name text not null,
+  google_location_name text not null,
+  place_id text not null,
+  verified_at timestamptz not null,
+  revoked_at timestamptz,
+  constraint crq_google_account_format check (google_account_name like 'accounts/%'),
+  constraint crq_google_location_format check (google_location_name like 'locations/%')
+);
+alter table public.crq_google_authorizations enable row level security;
+revoke all on public.crq_google_authorizations from public, anon, authenticated;
+grant select, insert, update, delete on public.crq_google_authorizations to service_role;
+
+-- Fail closed for missing, revoked or mismatched owner/location authorization.
+create or replace function public.crq_google_authorized(p_report_id uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.crq_reports r
+    join public.crq_google_authorizations a on a.report_id = r.id
+    where r.id = p_report_id and r.paid_at is not null
+      and a.user_id = r.user_id and a.place_id = r.place_id
+      and a.revoked_at is null
+  );
+$$;
+revoke all on function public.crq_google_authorized(uuid) from public, anon, authenticated;
+grant execute on function public.crq_google_authorized(uuid) to service_role;
