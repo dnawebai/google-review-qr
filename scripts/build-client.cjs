@@ -2,7 +2,7 @@
 "use strict";
 /* Build a client review pack from a JSON file:
      node scripts/build-client.cjs clients/aveiro-bakery.json [--png]
-   Writes docs/r/<slug>/index.html (5-star landing page), poster.svg, qr.svg and, with --png,
+   Writes docs/r/<slug>/index.html (customer review page), poster.svg, qr.svg and, with --png,
    poster.png and qr.png rendered by the preinstalled Chromium (Playwright). */
 const fs = require("node:fs"), path = require("node:path");
 const root = path.resolve(__dirname, "..");

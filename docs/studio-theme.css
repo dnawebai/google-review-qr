@@ -1,0 +1,28 @@
+:root {
+  --ink: #202124; --muted: #4b5866; --blue: #174ea6; --line: #ccd6e0; --bg: #f4f8fe;
+  color: var(--ink); background: var(--bg);
+  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+main { max-width: 1100px; padding: clamp(1rem,4vw,3rem); }
+main > header, .intro {
+  padding: clamp(1.25rem,4vw,3rem); background: white; border: 1px solid var(--line); border-radius: 16px;
+}
+main > header h1, .intro h1 {
+  margin: .65rem 0 .5rem; font-size: clamp(2.25rem,6vw,4.35rem); line-height: 1;
+  font-weight: 610; letter-spacing: -.055em; max-width: 17ch;
+}
+main > header p, .intro p { color: var(--muted); max-width: 66ch; }
+main > header .brand { display: inline-flex; align-items: center; gap: .45rem; color: var(--blue); }
+main > header .brand::before, .brand .dot { content: ""; width: 28px; height: 28px; background: url('./dna-mark.svg') center / contain no-repeat; }
+.panel { border-color: var(--line); padding: clamp(1rem,2vw,1.8rem); }
+button, .button, .filebtn { color: white; background: var(--blue); border-color: var(--blue); min-height: 44px; }
+.secondary { color: var(--blue); border-color: #a8bdd5; background: white; }
+a { color: var(--blue); text-underline-offset: .2em; }
+@media (max-width: 450px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .row { flex-wrap: wrap; }
+  .panel { min-width: 0; }
+}
+@media print {
+  main { padding:0; }
+}

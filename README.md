@@ -20,8 +20,8 @@ Open http://127.0.0.1:8000. The included server is for local development; use a 
 ## Business workflow
 
 1. In Google Business Profile, open Read reviews → Get more reviews and copy the review link.
-2. Paste that link into the generator. Enter an optional business name for the printable sign.
-3. Generate a QR code, download a PNG or SVG, or print the sign.
+2. Paste that link into the generator. Enter an optional business name and upload a PNG, JPG or WebP logo (up to 2 MB) for the printable sign. Logo processing stays in the browser.
+3. Generate a QR code. Download the code as a PNG or SVG, or use Print / save PDF for the complete branded sign.
 4. Scan the code with a phone to open the business's Google review form. Verify the business name before distributing.
 5. The customer chooses their rating and posts it with their Google account. They may optionally add written feedback or photos.
 
@@ -51,7 +51,9 @@ The development dependencies enable independent OpenCV decoding of PNG and rende
 - [Edit or delete your Google Maps review](https://support.google.com/maps/answer/6230175)
 - [Google Maps contribution policy](https://support.google.com/contributionpolicy/answer/7400114)
 
-MIT license. Independent tool; not affiliated with Google.
+The source code uses the MIT license. This independent tool has no affiliation with Google.
+
+The guest invitation in the product demonstration identifies Casa Cipriani New York using the property’s official gold logo. The artwork remains the property of its owner. The illustration demonstrates a sample invitation and makes no claim about a commercial relationship. [Property website](https://www.casaciprianinewyork.com/) · [Original logo](https://irp.cdn-website.com/40d0c94b/dms3rep/multi/CasaCiprianiNYLogogold.png)
 
 ## Vercel deployment
 
@@ -70,3 +72,13 @@ Direct review URLs and Maps URLs with explicit Place IDs work without the API ke
 ## Authorized review monitoring
 
 The optional [Google Business Profile exporter and Hermes skill](integrations/hermes/README.md) provide a read-only review snapshot for the Review Insights dashboard and a draft-only owner-response workflow. Live use requires authorization from the business owner or manager and a private runtime. No Google review or reply is submitted by this integration.
+
+### Preview verification
+
+The redesigned generator keeps the printable sign, individual PNG and SVG downloads, and the ZIP bundle. Test with a public review URL, download a sign and scan the generated code. The PNG and SVG in the ZIP should resolve to the same public review destination as their individual downloads. The hosted generator serves the root tool. The current DNA WEB audit and package workflow is available at https://dnaweb.ai/reviews/qr/.
+
+The hero uses self-hosted original artwork and an illustrative Cipriani New York sample. Its film pauses offscreen, offers a pause control and stays unloaded when reduced motion or reduced data is selected. The QR tool and sign printing operate independently of the demonstration.
+
+## Design review
+
+The Design System 2.0 branch includes the motion poster, reduced-motion controls and printable local logo. Verify the independent PNG/SVG QR destinations and all issued sign links before promoting this revision.

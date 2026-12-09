@@ -181,3 +181,31 @@ label.btn{cursor:pointer}
 .biz small{display:block;color:#E8B10A;font-size:12px;letter-spacing:.12em}
 @keyframes slide{to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.marquee{-webkit-mask-image:none;mask-image:none}.marquee .row{flex-wrap:wrap;justify-content:center;width:auto;padding:0 20px}.marquee .row.rev{display:none}}
+
+/* Shared DNA WEB presentation for the standalone audit and account views. */
+@media screen {
+  :root { --ink: #202124; --muted: #4b5866; --blue: #174ea6; --blue2: #103d86; --line: #d5dee7; --bg: #f7faff; }
+  .top { background: #fff; box-shadow: none; }
+  main { max-width: 1280px; }
+  .hero { gap: clamp(1.4rem, 4vw, 4rem); }
+  .hero h1 { color: var(--ink); font-weight: 610; font-size: clamp(2.8rem, 5.5vw, 5rem); line-height: 1; letter-spacing: -.06em; }
+  .hero .g { color: var(--blue); }
+  .hero .lede { color: var(--muted); max-width: 49ch; }
+  .field { border: 1px solid #8da6c1; border-radius: 12px; box-shadow: none; }
+  .field:focus-within { outline: 3px solid #4285f4; outline-offset: 2px; }
+  .howto { border-radius: 18px; padding: clamp(1.2rem, 3vw, 2.5rem); background: #edf4ff; box-shadow: none; }
+  .howto ol { list-style: none; counter-reset: linksteps; padding: 0; }
+  .howto li { position: relative; counter-increment: linksteps; padding-left: 2.25rem; }
+  .howto li::before { content: counter(linksteps); position: absolute; inset-inline-start: 0; top: 0; width: 1.55rem; height: 1.55rem; display: grid; place-items: center; background: #fff; color: #174ea6; border: 1px solid #a8c3e8; border-radius: 50%; font-weight: 700; }
+  .res-head h1, .band h2, .doc h1, .made h2 { font-weight: 610; letter-spacing: -.055em; }
+  .panel, .price, .scanbox { box-shadow: none; border-radius: 16px; }
+  .phone { border-width: 6px; box-shadow: 0 8px 22px rgb(32 33 36 / 10%); }
+  .btn.primary { background: var(--blue); color: white; }
+  .doc { background: white; margin-block: 2rem; padding: clamp(1.3rem, 4vw, 3.5rem); border-radius: 18px; border: 1px solid var(--line); }
+  .doc h1 { font-size: clamp(2.2rem, 4vw, 3.7rem); line-height: 1.05; }
+  .doc h2 { color: var(--blue); }
+  .btn:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #1a66d8; outline-offset: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

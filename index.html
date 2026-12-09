@@ -3,68 +3,123 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Google Review QR | DNA Web</title>
+<meta name="theme-color" content="#f4f8fe">
+<meta name="description" content="Turn your Google review link into a printable sign. Make one QR code or download a set for multiple locations.">
+<title>Review QR Studio · DNA WEB</title>
+<link rel="icon" href="/assets/dna-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/dna-system/tokens.css">
+<link rel="stylesheet" href="/assets/machine/review-machine.css">
 <link rel="stylesheet" href="/assets/style.css">
+<script type="module" src="/assets/machine/review-machine.js"></script>
 <script src="/assets/app.js" defer></script>
 <script src="/assets/bulk.js" defer></script>
 </head>
 <body>
+<a class="skip" href="#generator">Skip to the generator</a>
+<header class="site-header">
+  <a class="brand" href="/" aria-label="DNA WEB Review QR Studio"><img src="/assets/dna-mark.svg" width="32" height="32" alt="">DNA WEB</a>
+  <nav aria-label="Studio navigation"><a href="#create">Create a sign</a><a href="#bulk">Multiple locations</a></nav>
+</header>
 <main>
-<header><span class="brand">DNA WEB</span><h1>Google Review QR</h1>
-<p>One scan. Directly to your Google review page.</p></header>
-<section class="panel bulk">
-<h2>Find businesses and create multiple QR codes</h2>
-<form id="bulk-form">
-<label for="business-list">Business names, websites or Google Maps links (one per line, up to 20)</label>
-<textarea id="business-list" rows="5" maxlength="10240" required placeholder="Business name, city&#10;https://example.com, city&#10;https://www.google.com/maps/place/Business+Name/"></textarea>
-<label for="lookup-token">Lookup access code (if configured)</label>
-<input id="lookup-token" type="password" autocomplete="off" maxlength="256">
-<p class="small">Direct review links and Maps links with a Place ID need no lookup account. Name or website discovery requires configured Google Places API access. Confirm each correct location before downloading.</p>
-<button type="submit" id="find-businesses">Find businesses</button>
-</form>
-<p id="bulk-status" role="status" aria-live="polite"></p>
-<div id="matches"></div>
-<h3>Confirmed locations (<span id="selected-count">0</span>)</h3>
-<div id="selected-locations"></div>
-<button id="download-all" type="button" disabled>Download all QR codes (PNG + SVG ZIP)</button>
-<p class="small">Location results provided by Google Maps. Verify each direct review link before printing. Customers choose their rating and can add comments after posting.</p>
-</section>
-<section class="workspace">
-<form id="generator" class="panel">
-<h2>Create your QR code</h2>
-<label for="business">Business name (optional)</label>
-<input id="business" maxlength="100" placeholder="Your business">
-<label for="url">Google review link</label>
-<input id="url" type="url" maxlength="512" required placeholder="https://g.page/r/…/review" autocomplete="off" spellcheck="false">
-<p class="small">Copy your link from Google Business Profile → Read reviews → Get more reviews.</p>
-<button type="submit" id="generate">Generate QR code</button>
-<p id="status" role="status" aria-live="polite"></p>
-</form>
-<section class="panel output" aria-label="QR code preview">
-<div id="placeholder">Your QR code will appear here.</div>
-<div id="result" hidden>
-<div class="sign">
-<span class="brand">YOUR FEEDBACK MATTERS</span>
-<h2 id="sign-name">Share your experience</h2>
-<img id="qr" alt="Scan to open the Google review form" width="300" height="300">
-<p>Scan with your phone camera to leave an honest Google review.</p>
-<p class="small">Already posted? Open Google Maps → your profile → Reviews → Edit review to add comments or photos.</p>
-</div>
-<div class="actions">
-<a id="png" class="button" download="google-review-qr.png">Download PNG</a>
-<button id="svg" type="button" class="secondary">Download SVG</button>
-<button id="print" type="button" class="secondary">Print sign</button>
-<a id="test-link" target="_blank" rel="noopener noreferrer">Open Google review form</a>
-</div>
-</div>
-</section>
-</section>
-<section class="panel guidance">
-<h2>Customers can add comments later</h2>
-<p>In Google Maps, open your profile or Contributions, locate your review, tap its three-dot menu, and choose Edit review. Add your comment, then tap Post. Google controls the rating and submission.</p>
-<a href="https://support.google.com/maps/answer/6230175" target="_blank" rel="noopener noreferrer">Google's official editing instructions</a>
-</section>
-<footer>Open source · MIT · No tracking · Not affiliated with Google</footer>
+  <section class="studio-hero" aria-labelledby="studio-title">
+    <dna-review-machine>
+      <picture>
+        <source media="(max-width: 900px) and (scripting: none)" srcset="/assets/machine/review-machine-mobile.webp">
+        <img class="machine-poster" src="/assets/machine/review-machine-poster.webp" srcset="/assets/machine/review-machine-poster-960.webp 960w, /assets/machine/review-machine-poster.webp 1672w" sizes="(max-width: 700px) 690px, 100vw" alt="" width="1672" height="941" fetchpriority="high">
+      </picture>
+    </dna-review-machine>
+    <div class="studio-hero-inner"><div class="studio-hero-copy">
+      <p class="eyebrow">DNA WEB · Review QR studio</p>
+      <h1 id="studio-title">Your reputation.<br><em>Your next customer.</em></h1>
+      <p class="lede">Invite honest Google reviews with a sign made for your counter. Customers scan, choose a rating and share their own experience.</p>
+      <div class="hero-actions">
+        <a class="button" href="#create">Get your review QR code <span class="action-arrow" aria-hidden="true"></span></a>
+        <a class="text-action" href="#sign-preview">Preview the sign</a>
+      </div>
+    </div></div>
+  </section>
+  <div class="workspace" id="create">
+    <section class="intro" aria-labelledby="generator-title">
+      <p class="eyebrow">QR generator</p>
+      <h2 id="generator-title">Make your review sign.</h2>
+      <p class="lede">Paste your official Google review link. Add your business name, then download the code or print the sign.</p>
+      <form id="generator" class="generator">
+        <label for="url">Google review link</label>
+        <input id="url" type="url" maxlength="512" required placeholder="https://g.page/r/…/review" autocomplete="off" spellcheck="false" aria-describedby="link-help">
+        <details class="link-help" id="link-help"><summary>Where do I find my link?</summary><p>In your Google Business Profile, open <strong>Read reviews</strong>, then <strong>Get more reviews</strong>. Copy the link and paste it here.</p></details>
+        <label for="business">Business name <small>(optional)</small></label>
+        <input id="business" maxlength="100" placeholder="Name to print on the sign" autocomplete="organization">
+        <details class="logo-choice">
+          <summary>Add a logo to your printed sign</summary>
+          <label for="business-logo">Business logo</label>
+          <input id="business-logo" type="file" accept="image/png,image/jpeg,image/webp">
+          <p class="small">Choose a PNG, JPG or WebP up to 2 MB. The logo stays on this device and appears on the printed sign or PDF.</p>
+          <button type="button" id="remove-logo" class="secondary" hidden>Remove logo</button>
+          <p id="logo-status" class="small" role="status"></p>
+        </details>
+        <button type="submit" id="generate">Generate QR code <span class="action-arrow" aria-hidden="true"></span></button>
+        <p id="status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+    <section class="output" id="sign-preview" aria-label="QR sign preview">
+      <div id="placeholder" class="stage">
+        <div class="paper">
+          <div class="paper-brand"><img src="/assets/dna-mark.svg" width="21" height="21" alt="">DNA WEB</div>
+          <h2>Scan to try<br>the studio.</h2>
+          <div class="qr-frame"><img src="/assets/studio-qr.png" width="232" height="232" alt="Sample QR code linking to the DNA WEB review studio"></div>
+          <p>dnaweb.ai/reviews/qr</p>
+        </div>
+        <span class="preview-caption">Example sign</span>
+      </div>
+      <div id="result" hidden>
+        <div class="sign">
+          <div class="paper-brand"><img src="/assets/dna-mark.svg" width="21" height="21" alt="">DNA WEB</div>
+          <img id="print-logo" class="print-logo" hidden alt="">
+          <p class="eyebrow">Google review</p><h2 id="sign-name">Share your experience</h2>
+          <img id="qr" alt="Scan to open the Google review form" width="300" height="300">
+          <p>Scan with your phone camera to leave an honest Google review.</p>
+          <p class="small">Already posted? In Google Maps, open your profile, select <b>Reviews</b> and choose <b>Edit review</b> to add a comment or photo.</p>
+        </div>
+        <div class="actions">
+          <a id="png" class="button" download="google-review-qr.png">Download PNG</a>
+          <button id="svg" type="button" class="secondary">Download SVG</button>
+          <button id="print" type="button" class="secondary">Print / save PDF</button>
+          <a id="test-link" target="_blank" rel="noopener noreferrer">Open Google review form <span class="action-arrow" aria-hidden="true"></span></a>
+        </div>
+      </div>
+    </section>
+  </div>
+  <section id="bulk" class="bulk" aria-labelledby="bulk-title">
+    <div class="section-intro">
+      <p class="eyebrow">Multiple locations</p>
+      <h2 id="bulk-title">One download for all your locations.</h2>
+      <p>Find and confirm up to 20 businesses. Get a PNG and an SVG for each location in one ZIP file.</p>
+    </div>
+    <div class="bulk-tools">
+      <form id="bulk-form">
+        <label for="business-list">Business names, websites or Google Maps links</label>
+        <textarea id="business-list" rows="4" maxlength="10240" required aria-describedby="list-help" placeholder="Business name, city"></textarea>
+        <p class="small" id="list-help">Enter one location per line.</p>
+        <details class="access"><summary>Lookup access code</summary>
+          <label for="lookup-token">Access code for name or website search</label>
+          <input id="lookup-token" type="password" autocomplete="off" maxlength="256">
+          <p class="small">Name and website searches need Google Places access. Direct Google review links and Maps links with a Place ID work without a code.</p>
+        </details>
+        <button type="submit" id="find-businesses">Find businesses <span class="action-arrow" aria-hidden="true"></span></button>
+      </form>
+      <p id="bulk-status" role="status" aria-live="polite"></p><div id="matches"></div>
+      <h3>Confirmed locations <span id="selected-count">0</span></h3>
+      <div id="selected-locations"></div>
+      <button id="download-all" type="button" disabled>Download all QR codes</button>
+      <p class="small">Verify each location’s review link before printing. Location search results are provided by Google Maps.</p>
+    </div>
+  </section>
+  <section class="guidance">
+    <h2>Can a customer edit their review?</h2>
+    <p>Yes. In Google Maps, open your profile and find the review under <strong>Reviews</strong>. Use the three-dot menu to choose <strong>Edit review</strong>, then update the rating, comments or photos.</p>
+    <a href="https://support.google.com/maps/answer/6230175" target="_blank" rel="noopener noreferrer">Google’s editing instructions <span class="action-arrow" aria-hidden="true"></span></a>
+  </section>
 </main>
+<footer><a class="brand" href="/"><img width="26" height="26" src="/assets/dna-mark.svg" alt="">DNA WEB</a><span>Open source · MIT · Independent of Google</span></footer>
 </body>
 </html>

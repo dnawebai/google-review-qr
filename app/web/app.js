@@ -23,7 +23,7 @@
   function show(view) {
     for (const v of ["start", "scan", "result", "mine"]) $(v).hidden = v !== view;
     $("how").hidden = $("made").hidden = $("pricing").hidden = $("faq").hidden = view === "scan";
-    if (view !== "scan") scrollTo({ top: 0, behavior: "smooth" });
+    if (view !== "scan") scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
   /* ---------- accounts (Supabase GoTrue REST): email first, then log in, sign up, forgot, reset ---------- */
@@ -254,7 +254,7 @@
   const STEPS = [
     "Reading your Google Maps link", "Finding the business on Google", "Checking rating and review volume",
     "Benchmarking competitors within 5 km", "Running 10 website SEO checks", "Testing mobile speed (Google PageSpeed)",
-    "Estimating your revenue opportunity", "Building your QR sign and 5-star page",
+    "Estimating your revenue opportunity", "Building your QR sign and review page",
   ];
   function countUp(el, to, dec = 0) {
     const t0 = performance.now(), dur = 900;
@@ -433,10 +433,31 @@
       img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     });
   }
+  // Keep all guest controls visible even when an uploaded logo or a long business name wraps.
+  const phonePreview = $("phoneFrame");
+  let phoneSizeObserver;
+  phonePreview.addEventListener("load", () => {
+    phoneSizeObserver?.disconnect();
+    const body = phonePreview.contentDocument?.body;
+    if (!body) {
+      phonePreview.style.removeProperty("height");
+      return;
+    }
+    const fit = () => {
+      const height = Math.ceil(body.getBoundingClientRect().height);
+      if (height > 0 && phonePreview.style.height !== height + "px") phonePreview.style.height = height + "px";
+    };
+    fit();
+    if ("ResizeObserver" in window) {
+      phoneSizeObserver = new ResizeObserver(fit);
+      phoneSizeObserver.observe(body);
+    }
+  });
+
   let testRun = 0;
   async function runTest() {
     const run = ++testRun, url = landingUrl(), list = $("testList");
-    const steps = [["scan", "QR code scans"], ["url", "Opens " + url.replace(/^https?:\/\//, "")], ["page", "Review page is online"], ["stars", "5 stars pre-selected"], ["google", "“Post on Google” opens this business's review form"]];
+    const steps = [["scan", "QR code scans"], ["url", "Opens " + url.replace(/^https?:\/\//, "")], ["page", "Review page is online"], ["stars", "Visitors choose their rating"], ["google", "Google opens the review form for this business"]];
     list.innerHTML = steps.map(([id, t]) => `<li id="t-${id}">${esc(t)}</li>`).join("");
     const mark = (id, ok, extra) => { const li = $("t-" + id); if (!li) return; li.className = ok ? "ok" : "bad"; if (extra) li.textContent += " · " + extra; };
     let allOk = true;
@@ -451,7 +472,11 @@
       const html = await r.text();
       if (run !== testRun) return;
       mark("page", r.ok);
-      mark("stars", /value="5" aria-label="5 stars" checked/.test(html));
+      const guest = new DOMParser().parseFromString(html, "text/html");
+      const options = [...guest.querySelectorAll('input[name="rating"]')];
+      const honestChoice = options.map(option => option.value).sort().join("") === "12345" && options.every(option => !option.defaultChecked);
+      mark("stars", honestChoice);
+      allOk = allOk && honestChoice;
       const placeOk = html.includes("writereview?placeid=" + encodeURIComponent(model.placeId || "")) || html.includes("writereview?placeid=" + (model.placeId || ""));
       mark("google", placeOk);
       allOk = allOk && r.ok && placeOk;

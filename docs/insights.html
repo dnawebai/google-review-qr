@@ -9,14 +9,16 @@
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./insights.css">
 <script defer src="./insights.js"></script>
+<link rel="stylesheet" href="./studio-theme.css">
+<link rel="icon" type="image/svg+xml" href="./dna-mark.svg">
 </head>
 <body><main>
 <header><span class="brand">DNA WEB / REPUTATION INTELLIGENCE</span><h1>Review Insights</h1><p>Understand customer experience and prepare thoughtful business replies.</p><p><a href="./">← Review QR Studio</a></p></header>
 <section class="panel">
 <h2>Import authentic reviews</h2>
-<label for="business">Business name</label><input id="business" value="Aveiro Bakery" maxlength="100">
+<label for="business">Business name</label><input id="business" placeholder="Business name" maxlength="100">
 <label for="upload">Review file — CSV or JSON (maximum 2 MB)</label><input type="file" id="upload" accept=".csv,.json,text/csv,application/json">
-<label for="data">Or paste review data</label><textarea id="data" rows="6" maxlength="2097152" placeholder='rating,comment&#10;5,"Excellent bread and service"&#10;2,"Long wait"'></textarea>
+<label for="data">Or paste review data</label><textarea id="data" rows="6" maxlength="2097152" placeholder='rating,comment&#10;5,"Helpful service"&#10;2,"Long wait"'></textarea>
 <p class="small">CSV headers: rating, comment. JSON: [{"rating":5,"comment":"…"}]. Rating is required; comment is optional. Use genuine reviews from an authorized export. No customer names are required.</p>
 <div class="actions left"><button id="analyze" type="button">Analyze reviews</button><button id="reset" type="button" class="secondary">Clear all data</button></div>
 <p class="small">Import and analysis happen only in this browser tab. No review text is sent to a server. Closing the tab discards the working data.</p><p id="status" role="status" aria-live="polite">No reviews imported.</p>
