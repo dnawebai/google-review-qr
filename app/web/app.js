@@ -399,15 +399,41 @@
   }
   function paintSetup() {
     const p = $("setupPanel");
-    if (!(current.full && current.plan === "kit")) { p.hidden = true; return; }
-    const st = { requested: "Booked: we will contact you within 1 business day", in_progress: "In progress", done: "Done ✓", not_started: "Not started" }[current.setup_status] || current.setup_status;
+    if (!(current.full && current.paid)) { p.hidden = true; return; }
+    const report = current;
     p.hidden = false; p.className = "panel setup";
-    p.innerHTML = `<div class="panel-h"><h2>Google Business Profile setup (done by our team)</h2><span class="tag ${current.setup_status === "done" ? "ok" : ""}">${esc(st)}</span></div>
-      <p>Everything else is automatic. This one step needs a person, because Google only lets the owner grant access. Here is what happens:</p>
-      <ol><li><b>We email you</b> (${esc(current.email || "your account email")}) with the manager address to add.</li>
-      <li><b>You add us as Manager</b>: Google Business Profile → <i>⋮ Business Profile settings</i> → <i>Managers</i> → <i>Add</i>. It takes one minute and you can remove us any time.</li>
-      <li><b>We configure your profile within 48 hours</b>: primary and secondary categories, hours, attributes, 10+ photos, products or services, a welcome post and your review link.</li>
-      <li><b>You put up the QR sign</b> at the counter, on receipts and on tables. Print the PNG at 4×6 in or larger.</li></ol>`;
+    p.innerHTML = `<div class="panel-h"><h2>Connect your Google Business Profile</h2><span class="tag" id="gbpStatus">Checking…</span></div>
+      <p>Connect the Google account that manages this location to verify your business, link your QR code to the correct Google review form and enable authorized review monitoring.</p>
+      <p>Customers publish their own reviews directly on Google. You can revoke your business authorization at any time.</p>
+      <button type="button" class="btn primary" id="gbpConnect" disabled>Connect Google Business Profile</button>
+      <p id="gbpMessage" role="status" aria-live="polite">Checking your authorization…</p>`;
+    const button = $("gbpConnect"), status = $("gbpStatus"), message = $("gbpMessage");
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const result = await api("qr_connect_start", { id: report.id });
+        if (current !== report) return;
+        const url = new URL(result.redirect_url);
+        if (url.protocol !== "https:" || url.username || url.password) throw Error("Invalid connection destination.");
+        location.assign(url.href);
+      } catch (e) {
+        message.textContent = e.message || "Could not start Google authorization.";
+        button.disabled = false;
+      }
+    };
+    api("qr_authorization", { id: report.id }).then(result => {
+      if (current !== report || !p.contains(button)) return;
+      const authorized = result.authorized === true;
+      status.textContent = authorized ? "Connected" : "Connection required";
+      status.className = authorized ? "tag ok" : "tag";
+      message.textContent = authorized ? "Your business connection is verified." : "Authorization is required before downloading your QR code.";
+      button.hidden = authorized;
+      button.disabled = authorized;
+    }).catch(() => {
+      if (current !== report || !p.contains(button)) return;
+      status.textContent = "Unavailable";
+      message.textContent = "Authorization could not be checked. Refresh this page to retry.";
+    });
   }
 
   /* ---------- QR sign + automatic test ---------- */
