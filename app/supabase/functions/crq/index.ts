@@ -143,6 +143,50 @@ async function lookupGoogle(p: Parsed, key: string) {
   return { f, c };
 }
 
+/* ---------- 3b. exact 1-5 star counts from the business's own Google Maps page ----------
+   The Places API has no star histogram, so the scraper kit's stars service reads it from the place page
+   (GET {STARS_URL}/api/v1/stars?place_id=). Nothing is estimated: the five counts must be whole numbers,
+   add up to the review count on that same page, and agree with the Places review count (reviews arrive
+   all day, so a small gap is allowed). Any failure leaves dist null and the report shows no breakdown. */
+async function starBreakdown(placeId: string, placesCount: number | null): Promise<{ dist: number[]; reviews: number } | null> {
+  const base = await setting("stars_url");
+  if (!base || !placeId) return null;
+  const apiKey = await setting("stars_api_key");
+  try {
+    const u = base.replace(/\/+$/, "") + "/api/v1/stars?place_id=" + encodeURIComponent(placeId) + "&lang=en";
+    const r = await fetch(u, { headers: apiKey ? { "X-API-Key": apiKey } : {}, signal: AbortSignal.timeout(30000) });
+    if (!r.ok) { console.warn("stars", placeId, r.status); return null; }
+    const j = await r.json();
+    if (j?.place_id !== placeId) return null;
+    const s = j.stars || {};
+    const counts = ["5", "4", "3", "2", "1"].map(k => s[k]);
+    if (!counts.every(n => Number.isInteger(n) && n >= 0)) return null;
+    const total = counts.reduce((a, n) => a + n, 0);
+    if (total <= 0 || total !== j.review_count) return null;
+    if (placesCount != null && Math.abs(total - placesCount) > Math.max(5, Math.round(placesCount * 0.02))) {
+      console.warn("stars", placeId, "page count", total, "places count", placesCount);
+      return null;
+    }
+    return { dist: counts, reviews: total };
+  } catch (e) {
+    console.warn("stars", placeId, (e as Error).message);
+    return null;
+  }
+}
+
+/* Puts exact counts on f (5-star first, as the report draws them). Returns true when it did. */
+async function addStars(f: Record<string, any>): Promise<boolean> {
+  if (f.dist) return false;
+  const got = await starBreakdown(f.place_id, f.reviews ?? null);
+  if (!got) return false;
+  f.dist = got.dist;
+  f.reviews_places = f.reviews ?? null;
+  f.reviews = got.reviews;
+  f.dist_source = "Google Maps place page";
+  f.dist_at = new Date().toISOString();
+  return true;
+}
+
 /* ---------- 4. website audit (10 checks) + Google PageSpeed ---------- */
 async function auditSite(website: string | null, f: Record<string, any>) {
   if (!website) return { onpage: 1, shop: false, issues: ["no website on the Google profile"], status: 0 };
@@ -246,7 +290,7 @@ async function analyze(req: Request, body: any) {
     } else {
       try {
         const g = await lookupGoogle(p, key);
-        const [w, speed] = await Promise.all([auditSite(g.f.website, g.f), pageSpeed(g.f.website, key)]);
+        const [w, speed] = await Promise.all([auditSite(g.f.website, g.f), pageSpeed(g.f.website, key), addStars(g.f)]);
         const data: Raw = { f: g.f, w: { ...w, speed }, c: g.c };
         await db.from("crq_cache").upsert({ key: g.f.place_id, name: g.f.title, data, source: "google-places", fetched_at: new Date().toISOString() });
         const al = [{ alias: "name:" + norm(g.f.title), place_id: g.f.place_id }];
@@ -258,6 +302,9 @@ async function analyze(req: Request, body: any) {
         return json({ error: (e as Error).message }, 422);
       }
     }
+  }
+  if (hit?.data?.f && !hit.data.f.dist && hit.data.f.place_id && await addStars(hit.data.f)) {  // older cached reports
+    await db.from("crq_cache").update({ data: hit.data }).eq("key", hit.key);
   }
   const name = hit?.name || p.name || p.text.slice(0, 80);
   const row = {
