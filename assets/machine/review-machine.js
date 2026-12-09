@@ -1,5 +1,10 @@
 // The film and its printed invitation use public, illustrative Cipriani sample material.
-const filmUrl = new URL("./review-machine-loop.mp4", import.meta.url).href;
+const films = {
+  standard: new URL("./review-machine-loop.mp4", import.meta.url).href,
+  hd: new URL("./review-machine-loop-hd.mp4", import.meta.url).href,
+  mobile: new URL("./review-machine-loop-mobile.mp4", import.meta.url).href,
+};
+const caseLogo = new URL("./casa-cipriani-new-york-gold.webp", import.meta.url).href;
 const qrUrl = new URL("./review-machine-scan.png", import.meta.url).href;
 const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 const dataPreference = window.matchMedia("(prefers-reduced-data: reduce)");
@@ -143,8 +148,12 @@ class ReviewMachine extends HTMLElement {
     this.film.addEventListener(
       "error",
       () => {
-        this.failed = true;
         this.removeAttribute("data-machine-playing");
+        if (this.film.dataset.rendition !== "standard") {
+          this.useFilm("standard");
+        } else {
+          this.failed = true;
+        }
         this.sync();
       },
       options,
@@ -200,9 +209,10 @@ class ReviewMachine extends HTMLElement {
     const labels = document.createElement("div");
     labels.className = "machine-readouts";
     labels.innerHTML = `
-     <div class="machine-readout machine-audit"><span class="machine-kicker" data-label="0"></span><strong>4.6 <i class="machine-star" aria-hidden="true"></i> <small>/ 5</small></strong><span>340 <span data-label="1"></span></span></div>
-     <div class="machine-readout machine-phone" hidden><span class="machine-ear" aria-hidden="true"></span><span class="machine-kicker" data-label="2"></span><strong>Cipriani<br>New York</strong><img class="machine-qr" width="84" height="84" alt=""><span data-label="3"></span></div>
+     <div class="machine-readout machine-audit"><img class="machine-case-logo" width="650" height="369" alt="Casa Cipriani New York"><div class="machine-audit-metrics"><span class="machine-kicker" data-label="0"></span><strong>4.6 <i class="machine-star" aria-hidden="true"></i> <small>/ 5</small></strong><span>340 <span data-label="1"></span></span></div></div>
+     <div class="machine-readout machine-phone" hidden><span class="machine-ear" aria-hidden="true"></span><span class="machine-kicker" data-label="2"></span><img class="machine-case-logo machine-phone-brand" width="650" height="369" alt="Casa Cipriani New York"><img class="machine-qr" width="84" height="84" alt=""><span data-label="3"></span></div>
      <div class="machine-readout machine-guard" hidden><span class="machine-kicker" data-label="4"></span><strong data-label="5"></strong><span class="machine-status"><i aria-hidden="true"></i><span data-label="6"></span></span></div>`;
+    for (const logo of labels.querySelectorAll(".machine-case-logo")) logo.src = caseLogo;
     this.panels = Array.from(labels.children);
     this.plane.append(labels);
     this.controls = document.createElement("div");
@@ -235,6 +245,20 @@ class ReviewMachine extends HTMLElement {
     });
   }
 
+  preferredFilm() {
+    if (window.innerWidth <= 700) {
+      return window.devicePixelRatio >= 1.5 ? "mobile" : "standard";
+    }
+    return this.plane.getBoundingClientRect().width * window.devicePixelRatio > 1280
+      ? "hd"
+      : "standard";
+  }
+
+  useFilm(rendition) {
+    this.film.dataset.rendition = rendition;
+    this.film.src = films[rendition];
+  }
+
   sync() {
     const staticOnly =
       motionPreference.matches ||
@@ -251,7 +275,7 @@ class ReviewMachine extends HTMLElement {
       if (staticOnly) this.removeAttribute("data-machine-playing");
       return;
     }
-    if (!this.film.hasAttribute("src")) this.film.src = filmUrl;
+    if (!this.film.hasAttribute("src")) this.useFilm(this.preferredFilm());
     this.film.play().catch((error) => {
       // Navigation/visibility can interrupt play. Browser autoplay restrictions leave manual control.
       if (error.name === "NotAllowedError" && this.isConnected) {

@@ -307,3 +307,63 @@ dna-review-machine .machine-sr {
     display: none;
   }
 }
+
+/* The camera lifts slightly as the page leaves the first screen. The poster,
+   film, and readouts stay registered because they travel on the same plane. */
+@supports (animation-timeline: scroll(root block)) {
+  @media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+    dna-review-machine:not([data-machine-static]):not(:has(.machine-stopped)) .machine-plane {
+      animation: machine-camera-exit 1s linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 75vh;
+    }
+    @keyframes machine-camera-exit {
+      from {
+        transform: translateY(0);
+      }
+      to {
+        transform: translateY(2%);
+      }
+    }
+  }
+}
+
+/* The mobile export uses the native right-hand 1080 pixels of the 1672px
+   calibrated plate. Place it precisely over the same static pixel region. */
+dna-review-machine .machine-film[data-rendition="mobile"] {
+  left: auto;
+  right: 0;
+  width: 64.5933014354%;
+  object-fit: fill;
+}
+dna-review-machine .machine-audit {
+  display: flex;
+  align-items: center;
+  gap: clamp(7px, 0.72cqw, 13px);
+  max-width: none;
+}
+dna-review-machine .machine-audit-metrics {
+  display: grid;
+  gap: 2px;
+}
+dna-review-machine .machine-case-logo {
+  display: block;
+  box-sizing: border-box;
+  width: clamp(69px, 5.7cqw, 105px);
+  height: auto;
+  max-width: none;
+  padding: 5px 7px;
+  background: #172a40;
+  border-radius: 4px;
+  object-fit: contain;
+}
+dna-review-machine .machine-phone-brand {
+  width: clamp(54px, 4.2cqw, 78px);
+  padding: 4px 6px;
+}
+@container machine-plane (max-width:760px) {
+  dna-review-machine .machine-audit {
+    left: 51%;
+    top: 21%;
+  }
+}

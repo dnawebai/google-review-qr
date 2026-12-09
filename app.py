@@ -26,8 +26,12 @@ PATTERNS = (
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/assets/dna-system/tokens.css": ("assets/dna-system/tokens.css", "text/css; charset=utf-8"),
+    "/assets/machine/casa-cipriani-new-york-gold.webp": ("assets/machine/casa-cipriani-new-york-gold.webp", "image/webp"),
     "/assets/machine/review-machine.css": ("assets/machine/review-machine.css", "text/css; charset=utf-8"),
     "/assets/machine/review-machine.js": ("assets/machine/review-machine.js", "text/javascript; charset=utf-8"),
+    "/assets/machine/review-machine-loop-hd.mp4": ("assets/machine/review-machine-loop-hd.mp4", "video/mp4"),
+    "/assets/machine/review-machine-loop-mobile.mp4": ("assets/machine/review-machine-loop-mobile.mp4", "video/mp4"),
+    "/assets/machine/review-machine-poster-960.webp": ("assets/machine/review-machine-poster-960.webp", "image/webp"),
     "/assets/machine/review-machine-loop.mp4": ("assets/machine/review-machine-loop.mp4", "video/mp4"),
     "/assets/machine/review-machine-scan.png": ("assets/machine/review-machine-scan.png", "image/png"),
     "/assets/machine/review-machine-mobile.webp": ("assets/machine/review-machine-mobile.webp", "image/webp"),

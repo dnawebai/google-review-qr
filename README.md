@@ -51,7 +51,9 @@ The development dependencies enable independent OpenCV decoding of PNG and rende
 - [Edit or delete your Google Maps review](https://support.google.com/maps/answer/6230175)
 - [Google Maps contribution policy](https://support.google.com/contributionpolicy/answer/7400114)
 
-MIT license. Independent tool; not affiliated with Google.
+The source code uses the MIT license. This independent tool has no affiliation with Google.
+
+The guest invitation in the product demonstration identifies Casa Cipriani New York using the property’s official gold logo. The artwork remains the property of its owner. The illustration demonstrates a sample invitation and makes no claim about a commercial relationship. [Property website](https://www.casaciprianinewyork.com/) · [Original logo](https://irp.cdn-website.com/40d0c94b/dms3rep/multi/CasaCiprianiNYLogogold.png)
 
 ## Vercel deployment
 

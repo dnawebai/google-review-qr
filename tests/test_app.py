@@ -55,6 +55,10 @@ class ReviewQRTests(unittest.TestCase):
         for filename, mime in (
             ("dna-mark.svg", "image/svg+xml"),
             ("dna-system/tokens.css", "text/css; charset=utf-8"),
+            ("machine/casa-cipriani-new-york-gold.webp", "image/webp"),
+            ("machine/review-machine-poster-960.webp", "image/webp"),
+            ("machine/review-machine-loop-hd.mp4", "video/mp4"),
+            ("machine/review-machine-loop-mobile.mp4", "video/mp4"),
             ("machine/review-machine-poster.webp", "image/webp"),
             ("machine/review-machine-mobile.webp", "image/webp"),
             ("reception-counter.webp", "image/webp"),
