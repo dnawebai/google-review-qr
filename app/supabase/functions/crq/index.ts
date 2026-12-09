@@ -314,6 +314,36 @@ async function brand(req: Request, body: any) {
 }
 
 // Owner-only eligibility check. Never trust client-supplied connection identifiers.
+// Start a private Composio Connect Link for the authenticated report owner.
+// A link is not proof of authorization; only a verified callback and matching
+// provider location may create a crq_google_authorizations record.
+async function qrConnectStart(req: Request, body: any) {
+  const { row, user, owner } = await loadOwned(req, String(body.id || ""));
+  if (!user) return json({ error: "Please log in." }, 401);
+  if (!row || !owner || row.user_id !== user.id) return json({ error: "Report not found." }, 404);
+  if (!row.paid_at) return json({ error: "Payment required." }, 402);
+  const key = Deno.env.get("COMPOSIO_API_KEY");
+  const config = Deno.env.get("COMPOSIO_GBP_AUTH_CONFIG_ID");
+  // Require an explicitly configured dedicated project callback verifier before
+  // offering OAuth. Deployment must verify that Composio is configured accordingly.
+  if (!key || !config || Deno.env.get("CRQ_COMPOSIO_CALLBACK_READY") !== "true")
+    return json({ error: "Google connection setup is not yet available." }, 503);
+  if (!(await allowed("qr-connect:" + user.id, 5, 600)))
+    return json({ error: "Too many connection attempts." }, 429);
+  const response = await fetch("https://backend.composio.dev/api/v3.1/connected_accounts/link", {
+    method: "POST",
+    headers: { "x-api-key": key, "Content-Type": "application/json" },
+    body: JSON.stringify({ auth_config_id: config, user_id: "dnaweb:" + user.id }),
+  });
+  if (!response.ok) return json({ error: "Could not start Google authorization." }, 502);
+  const result = await response.json();
+  if (typeof result.redirect_url !== "string") return json({ error: "Invalid authorization response." }, 502);
+  const redirect = new URL(result.redirect_url);
+  if (redirect.protocol !== "https:" || redirect.username || redirect.password)
+    return json({ error: "Invalid authorization destination." }, 502);
+  return json({ redirect_url: redirect.href });
+}
+
 async function qrAuthorization(req: Request, body: any) {
   const { row, user, owner } = await loadOwned(req, String(body.id || ""));
   if (!user) return json({ error: "Please log in." }, 401);
@@ -541,6 +571,7 @@ Deno.serve(async (req) => {
       case "brand": return await brand(req, body);
       case "page": return await page(body);
       case "qr_authorization": return await qrAuthorization(req, body);
+      case "qr_connect_start": return await qrConnectStart(req, body);
       case "mine": return await mine(req, body);
       case "checkout": return await checkout(req, body);
       case "confirm": return await confirm(req, body);
