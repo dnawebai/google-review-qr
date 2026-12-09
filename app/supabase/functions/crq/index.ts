@@ -313,6 +313,17 @@ async function brand(req: Request, body: any) {
   return json(publicReport(data, owner && !!data.paid_at));
 }
 
+// Owner-only eligibility check. Never trust client-supplied connection identifiers.
+async function qrAuthorization(req: Request, body: any) {
+  const { row, user, owner } = await loadOwned(req, String(body.id || ""));
+  if (!user) return json({ error: "Please log in." }, 401);
+  if (!row || !owner || row.user_id !== user.id) return json({ error: "Report not found." }, 404);
+  if (!row.paid_at) return json({ authorized: false, reason: "payment_required" });
+  const { data, error } = await db.rpc("crq_google_authorized", { p_report_id: row.id });
+  if (error) return json({ authorized: false, reason: "verification_unavailable" }, 503);
+  return json({ authorized: data === true, reason: data === true ? null : "google_connection_required" });
+}
+
 async function page(body: any) {
   const slug = String(body.slug || "");
   const { data: row } = await db.from("crq_reports").select("name,place_id,accent,logo,paid_at,data").eq("slug", slug).maybeSingle();
@@ -529,6 +540,7 @@ Deno.serve(async (req) => {
       case "claim": return await claim(req, body);
       case "brand": return await brand(req, body);
       case "page": return await page(body);
+      case "qr_authorization": return await qrAuthorization(req, body);
       case "mine": return await mine(req, body);
       case "checkout": return await checkout(req, body);
       case "confirm": return await confirm(req, body);
