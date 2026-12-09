@@ -76,3 +76,7 @@ The optional [Google Business Profile exporter and Hermes skill](integrations/he
 The redesigned generator keeps the printable sign, individual PNG and SVG downloads, and the ZIP bundle. Test with a public review URL, download a sign and scan the generated code. The PNG and SVG in the ZIP should resolve to the same public review destination as their individual downloads. The hosted generator serves the root tool. The current DNA WEB audit and package workflow is available at https://dnaweb.ai/reviews/qr/.
 
 The hero uses self-hosted original artwork and an illustrative Cipriani New York sample. Its film pauses offscreen, offers a pause control and stays unloaded when reduced motion or reduced data is selected. The QR tool and sign printing operate independently of the demonstration.
+
+## Design review
+
+The Design System 2.0 branch includes the motion poster, reduced-motion controls and printable local logo. Verify the independent PNG/SVG QR destinations and all issued sign links before promoting this revision.
