@@ -448,13 +448,12 @@ textarea:focus-visible{outline:3px solid #1967d2;outline-offset:2px}
 <body>
 <main>
 <h1>${logo}</h1>
-<p class="lead"><strong>Your feedback helps ${esc(c.name)} <em>grow</em>.</strong><br>Every voice makes a difference!</p>
+<p class="lead">${esc(c.name)}</p>
 <fieldset><legend>Rate your experience</legend><div class="choices">${stars}</div></fieldset>
 <p id="chosen" aria-live="polite">Choose a rating or continue directly to Google.</p>
-<label class="c" for="comment">Optional comment</label>
-<textarea id="comment" maxlength="4000" placeholder="Write about your own experience"></textarea>
+<input type="hidden" id="comment" value="">
 <a id="go" class="primary" href="${esc(c.review)}" rel="noopener noreferrer">Write a review on Google</a>
-<p class="tip" id="tip">Google opens its review form. Choose your rating there and paste any comment you wrote here.</p>
+<p class="tip" id="tip">Complete your review on Google. Your selection here is not automatically transferred.</p>
 </main>
 <script>${LANDING_SCRIPT}</script>
 </body>
