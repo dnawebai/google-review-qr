@@ -137,7 +137,7 @@ async function emailOf(website: string, country: string): Promise<{ email: strin
 }
 
 /* ---------- 3. the free check and the draft ---------- */
-type Check = { id: string; data: { f: any; c: [string, number, number][] } };
+type Check = { id: string; status?: string; data: { f: any; c: [string, number, number][]; w?: any } };
 
 async function freeCheck(p: Place): Promise<Check> {
   const query = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p.name) + "&query_place_id=" + encodeURIComponent(p.place_id);
@@ -151,9 +151,31 @@ async function freeCheck(p: Place): Promise<Check> {
   return d as Check;
 }
 
-const street = (address: string) => address.split(",")[0].trim();
-const ptNum = (n: number) => String(n).replace(".", ",");
-
+// Proposal evidence is the report snapshot, not the preliminary place search.
+const PROPOSAL_CATALOG = "dnaweb-reviews-2026-12-10";
+const validScore = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 1 && x <= 5;
+const validCount = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
+const safeName = (x: unknown) => typeof x === "string" && x.trim() === x && x.length > 0 && x.length <= 160 && !/[\p{C}<>"@]|:\/\//u.test(x);
+function proposalFinding(p: Place, check: Check, now = Date.now()) {
+  const f = check?.data?.f;
+  const at = typeof f?.verified_at === "string" ? Date.parse(f.verified_at) : NaN;
+  if (!f || check.status !== "ready" || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(check.id) ||
+      f.place_id !== p.place_id || !safeName(f.title) || f.closed ||
+      !Number.isFinite(at) || at > now || now - at > 30 * 864e5 ||
+      !validScore(f.rating) || !validCount(f.reviews) || f.reviews === 0) return null;
+  const peers = (Array.isArray(check.data.c) ? check.data.c : []).filter(row =>
+    Array.isArray(row) && validScore(row[1]) && validCount(row[2]) && row[2] >= 15);
+  const counts = peers.map(row => row[2]).sort((a,b) => a-b);
+  const mid = counts.length >> 1;
+  const median = counts.length ? (counts.length % 2 ? counts[mid] : (counts[mid-1] + counts[mid])/2) : null;
+  const more = peers.filter(row => row[2] > f.reviews).length;
+  const higher = peers.filter(row => row[1] > f.rating + .19).length;
+  const reviewGap = f.rating < 4.3 ||
+    (peers.length >= 3 && ((median !== null && f.reviews < median * .65) || higher >= Math.ceil(peers.length / 2)));
+  return { name: f.title as string, rating: f.rating as number, reviews: f.reviews as number,
+    date: new Date(at).toISOString().slice(0,10), more, peerCount: peers.length,
+    plan: reviewGap ? "grow" : "audit" };
+}
 const TERMS_URL = "https://dnaweb.ai/reviews/qr/terms";
 const REFUNDS_URL = "https://dnaweb.ai/reviews/qr/refunds";
 const legalFooter = (lang: string) => lang === "pt" ? `Termos de serviço: ${TERMS_URL}\nPolítica de reembolso: ${REFUNDS_URL}` : `Terms of service: ${TERMS_URL}\nRefund policy: ${REFUNDS_URL}`;
@@ -165,67 +187,69 @@ function hasPolicyFooter(text: string) {
   return footer.includes(TERMS_URL) && footer.includes(REFUNDS_URL);
 }
 
-function compose(p: Place, check: Check, ex: { name: string; url: string }, address: string, unsub: string, lang: string) {
-  const f = check.data.f;
-  const rating = Number(f.rating), reviews = Number(f.reviews) || 0;
-  const near = check.data.c.length, more = check.data.c.filter(([, , k]) => k > reviews).length;
+function compose(p: Place, check: Check, address: string, unsub: string, lang: string, now = Date.now()) {
+  const v = proposalFinding(p, check, now);
+  if (!v || v.more < 3) return null;
   const report = APP + "/?r=" + check.id;
-  if (lang === "pt") {
-    const quant = more === near ? `todos os ${near}` : `${more} dos ${near}`;
-    const praise = rating >= 4.5 ? ", uma nota excelente" : rating >= 4 ? ", uma boa nota" : "";
-    return {
-      subject: `${p.name}: ${ptNum(rating)} estrelas, mas menos avaliações do que ${more} vizinhos`,
-      text: `Olá, equipa ${p.name},
+  const grow = v.plan === "grow";
+  const label = grow ? "Grow" : "Audit";
+  const price = grow ? "US$299" : "US$49";
+  // Public evidence cannot establish fraud or a request for monitoring. Protect
+  // is not selected by this legacy discovery flow. No automatic send authority.
+  const offer = lang === "pt"
+    ? (grow ? "O Grow inclui a auditoria completa, um sinal QR personalizado, uma página de avaliações e a configuração de um Perfil de Empresa no Google para uma localização. A configuração requer autorização do proprietário."
+            : "O Audit inclui a auditoria completa, a comparação com outros negócios e um plano de ação prioritário. Não inclui a implementação de alterações no site.")
+    : (grow ? "Grow includes the full audit, a branded QR review sign, a hosted review page and Google Business Profile setup for one location. Setup requires owner authorization."
+            : "Audit includes the full audit, competitor comparison and a prioritized action plan. Website implementation is not included.");
+  if (lang === "pt") return {
+    subject: v.name + ": recomendação DNA WEB " + label,
+    text: `Olá, equipa ${v.name},
 
-Fizemos uma análise gratuita do vosso perfil no Google (${street(p.address)}). Têm ${ptNum(rating)} estrelas${praise}. Mas têm ${reviews} avaliações, e ${quant} negócios parecidos perto de vós têm mais. O Google mostra-os primeiro a quem procura na zona.
+Recomendamos o plano DNA WEB ${label} (${price}, pagamento único), com base na análise de ${v.date}.
 
-A maioria dos vossos clientes sai satisfeita; só não se lembra de escrever. Uma pequena placa com QR code no balcão lembra-os no momento certo: apontam o telemóvel e deixam a avaliação no Google em 30 segundos. Cada cliente escolhe as estrelas que quiser, e todas as avaliações vão diretamente para o Google.
+A ficha Google apresentava ${v.rating.toFixed(1).replace(".", ",")}/5 e ${v.reviews} avaliações. ${v.more} dos ${v.peerCount} negócios comparáveis da análise tinham mais avaliações. Esta comparação não representa a posição nos resultados de pesquisa.
 
-Vejam o que os clientes de ${ex.name} veem quando leem a placa:
-${ex.url}
+${offer} Incentive todos os clientes a partilhar uma experiência autêntica, independentemente da avaliação.
 
-A vossa análise completa, grátis:
+Consulte a pré-visualização gratuita e os planos e preços atuais:
 ${report}
 
-Os planos e preços atuais estão disponíveis no vosso relatório.
+Os resultados e a remoção de avaliações não são garantidos.
 
 Com os melhores cumprimentos,
-A equipa DNA WEB · Client Reviews QR
+A equipa DNA WEB
 info@dnaweb.ai · dnaweb.ai/reviews/qr
 
 --
 DNA WEB · ${address}
-Recebeu este email porque este endereço está publicado no vosso site. Para nunca mais receber nada nosso: ${unsub}
+Para deixar de receber mensagens: ${unsub}
 ${legalFooter("pt")}`,
-    };
-  }
-  const quant = more === near ? `all ${near}` : `${more} of the ${near}`;
-  const praise = rating >= 4.5 ? ", an excellent rating" : rating >= 4 ? ", a good rating" : "";
-  const kind = (p.type || "place like yours").toLowerCase();
+    finding: v,
+  };
   return {
-    subject: `${p.name}: ${rating} stars, but fewer reviews than ${more} places near you`,
-    text: `Hello ${p.name} team,
+    subject: v.name + ": DNA WEB " + label + " recommendation",
+    text: `Hello ${v.name} team,
 
-We ran a free check of your Google profile at ${street(p.address)}. You have ${rating} stars${praise}. But you have ${reviews} reviews, and ${quant} similar places near you have more. Google shows them first when someone nearby searches for ${/^[aeiou]/i.test(kind) ? "an" : "a"} ${kind}.
+We recommend DNA WEB ${label} (${price} one-time) based on your business audit snapshot dated ${v.date}.
 
-Most of your customers are happy; they just don't think to write. A small QR sign on your counter reminds them at the right moment: they scan it with their phone and leave a review on Google in 30 seconds. Every customer chooses the stars they want, and every review goes straight to Google.
+The Google listing recorded ${v.rating.toFixed(1)}/5 and ${v.reviews} reviews. ${v.more} of ${v.peerCount} comparable listings in the audit had more reviews. This is a comparison, not a search ranking.
 
-See what guests at ${ex.name} see when they scan the sign:
-${ex.url}
+${offer} Invite every customer to share honest feedback, regardless of rating.
 
-Your full check, free:
+View the free preview and current services and prices:
 ${report}
 
-Current plans and prices are available in your business report.
+Results and review removal are not guaranteed.
 
 Best regards,
-The DNA WEB team · Client Reviews QR
+The DNA WEB team
 info@dnaweb.ai · dnaweb.ai/reviews/qr
 
 --
 DNA WEB · ${address}
-You got this email because this address is listed on your website. To never hear from us again: ${unsub}
+To stop receiving messages: ${unsub}
 ${legalFooter("en")}`,
+    finding: v,
   };
 }
 
@@ -242,8 +266,6 @@ async function prepare(body: any) {
   const known = new Set((seen || []).map(r => r.place_id));
   const nameCount = new Map<string, number>();
   for (const p of places) nameCount.set(norm(p.name), (nameCount.get(norm(p.name)) || 0) + 1);
-  const ex = { name: (await setting("outreach_example_name")) || "Casa Cipriani New York",
-    url: (await setting("outreach_example_url")) || APP + "/r/casa-cipriani-new-york" };
   const address = (await setting("postal_address")) || "[postal address missing]";
   const dnc = new Set(((await db.from("crq_dnc").select("email")).data || []).map(r => r.email));
   const tally = { drafted: 0, no_email: 0, skipped: 0, already_known: 0, left_for_next_run: 0 };
@@ -272,16 +294,19 @@ async function prepare(body: any) {
       await db.from("crq_outreach").insert({ ...row, email, status: "skipped", note: "free check failed: " + (e as Error).message.slice(0, 120) });
       tally.skipped++; continue;
     }
-    const more = check.data.c.filter(([, , k]) => k > (Number(check.data.f.reviews) || 0)).length;
-    if (more < 3) {
-      await db.from("crq_outreach").insert({ ...row, email, report_id: check.id, status: "skipped", note: "already ahead of most places nearby: no honest pitch" });
-      tally.skipped++; continue;
-    }
     const lang = ["PT", "BR"].includes(p.country) ? "pt" : "en";
     const unsub = randomToken();
-    const mail = compose(p, check, ex, address, APP + "/unsubscribe?u=" + unsub, lang);
-    await db.from("crq_outreach").insert({ ...row, email, report_id: check.id, lang, unsub_token: unsub,
-      subject: mail.subject, body: mail.text, status: "draft", note: more + " of " + check.data.c.length + " nearby have more reviews" });
+    const mail = compose(p, check, address, APP + "/unsubscribe?u=" + unsub, lang);
+    if (!mail) {
+      await db.from("crq_outreach").insert({ ...row, email, report_id: check.id, status: "skipped",
+        note: "No supported, recent matching audit with at least three qualifying higher-volume peers; no proposal" });
+      tally.skipped++; continue;
+    }
+    const saved = await db.from("crq_outreach").insert({ ...row, email, report_id: check.id, lang, unsub_token: unsub,
+      subject: mail.subject, body: mail.text, status: "draft",
+      note: PROPOSAL_CATALOG + " · " + mail.finding.plan + " · " + mail.finding.more + " of " + mail.finding.peerCount +
+        " audited comparables had more reviews; consent and exact draft review required" });
+    if (saved.error) throw new Error("Proposal draft could not be recorded");
     tally.drafted++;
   }
   return json({ query, found: places.length, ...tally });
