@@ -53,7 +53,7 @@ async function expand(u: string): Promise<string> {
 
 async function parseInput(q: string): Promise<Parsed> {
   const text = q.trim().slice(0, 2000);
-  const m = text.match(/https?:\/\/\S+/) || (/^(www\.)?(google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl)\//i.test(text) ? ["https://" + text] : null);
+  const m = text.match(/https?:\/\/\S+/) || (/^(www\.)?(google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl|share\.google|g\.page)\//i.test(text) ? ["https://" + text] : null);
   if (!m) return { text };
   let url = m[0];
   try { url = await expand(url); } catch { /* keep the original */ }
@@ -63,11 +63,11 @@ async function parseInput(q: string): Promise<Parsed> {
   const full = decodeURIComponent(u.pathname + u.search + u.hash);
   const place = u.pathname.match(/\/maps\/place\/([^/]+)/);
   if (place) out.name = decodeURIComponent(place[1].replace(/\+/g, " "));
-  const q2 = u.searchParams.get("q") || u.searchParams.get("query");
+  const q2 = u.searchParams.get("q") || u.searchParams.get("query") || u.searchParams.get("query_text");
   if (!out.name && q2 && !/^place_id:/.test(q2)) out.name = q2.replace(/\+/g, " ");
   const ftid = full.match(/!1s(0x[0-9a-f]+):(0x[0-9a-f]+)/i) || (u.searchParams.get("ftid") || "").match(/(0x[0-9a-f]+):(0x[0-9a-f]+)/i);
   if (ftid) out.cid = BigInt(ftid[2]).toString();
-  const cid = u.searchParams.get("cid");
+  const cid = u.searchParams.get("cid") || (u.pathname.match(/\/maps\?cid=(\d+)/) || [])[1];
   if (cid && /^\d+$/.test(cid)) out.cid = cid;
   const pid = u.searchParams.get("query_place_id") || u.searchParams.get("place_id") || (q2 || "").replace(/^place_id:/, "");
   if (pid && /^ChIJ[\w-]{10,}$/.test(pid)) out.placeId = pid;
