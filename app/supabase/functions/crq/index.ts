@@ -137,7 +137,7 @@ async function lookupGoogle(p: Parsed, key: string) {
     found = (p.cid && list.find(x => String(x.googleMapsUri || "").includes("cid=" + p.cid)))
       || list.find(matchesName);
   }
-  if (!found) throw new Error("No Google Maps business found for that link or name.");
+  if (!found) throw new Error("We could not verify this business through Google Places. Try its Google Maps place link or enter the business name and city. No report was created.");
   const center = found.location;
   const nearby = found.primaryType && center
     ? await places("places:searchNearby", key, {
