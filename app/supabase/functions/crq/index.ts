@@ -60,6 +60,15 @@ async function parseInput(q: string): Promise<Parsed> {
   const out: Parsed = { text, url };
   let u: URL;
   try { u = new URL(url); } catch { return out; }
+  if (u.hostname === "www.google.com" && u.pathname === "/sorry/index") {
+    const original = u.searchParams.get("continue");
+    if (original) {
+      try {
+        const target = new URL(original);
+        if (/^(?:www\.|maps\.)?google\.[a-z.]+$/.test(target.hostname) && target.protocol === "https:") u = target;
+      } catch { /* retain the original URL */ }
+    }
+  }
   const full = decodeURIComponent(u.pathname + u.search + u.hash);
   const place = u.pathname.match(/\/maps\/place\/([^/]+)/);
   if (place) out.name = decodeURIComponent(place[1].replace(/\+/g, " "));
