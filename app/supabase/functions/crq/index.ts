@@ -125,7 +125,7 @@ async function lookupGoogle(p: Parsed, key: string) {
   }
   if (!found) {
     if (!textQuery) throw new Error("That link does not name a business. Open the business on Google Maps and copy its link, or type the business name and city.");
-    const body: any = { textQuery, maxResultCount: 8 };
+    const body: any = { textQuery, maxResultCount: 8, includePureServiceAreaBusinesses: true };
     if (p.lat != null) body.locationBias = { circle: { center: { latitude: p.lat, longitude: p.lng }, radius: 3000 } };
     const list = await places("places:searchText", key, body, PLACE_FIELDS);
     const requested = norm(textQuery).split(" ").filter(w => w.length > 1 && !["the", "and", "for", "inc", "llc"].includes(w));
