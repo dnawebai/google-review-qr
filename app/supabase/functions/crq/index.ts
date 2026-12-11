@@ -128,7 +128,14 @@ async function lookupGoogle(p: Parsed, key: string) {
     const body: any = { textQuery, maxResultCount: 8 };
     if (p.lat != null) body.locationBias = { circle: { center: { latitude: p.lat, longitude: p.lng }, radius: 3000 } };
     const list = await places("places:searchText", key, body, PLACE_FIELDS);
-    found = (p.cid && list.find(x => String(x.googleMapsUri || "").includes("cid=" + p.cid))) || list[0];
+    const requested = norm(textQuery).split(" ").filter(w => w.length > 1 && !["the", "and", "for", "inc", "llc"].includes(w));
+    const matchesName = (item: any) => {
+      const words = norm(item.displayName?.text || "").split(" ").filter(Boolean);
+      const overlap = requested.filter(w => words.includes(w)).length;
+      return overlap >= Math.min(2, requested.length) && overlap / Math.max(1, requested.length) >= 0.6;
+    };
+    found = (p.cid && list.find(x => String(x.googleMapsUri || "").includes("cid=" + p.cid)))
+      || list.find(matchesName);
   }
   if (!found) throw new Error("No Google Maps business found for that link or name.");
   const center = found.location;
