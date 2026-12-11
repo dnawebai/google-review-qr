@@ -65,7 +65,7 @@ const ClientReviews = (() => {
         const at = u.pathname.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
         if (name) return { label, query: name, bias: at ? { lat: +at[1], lng: +at[2] } : null };
       }
-      if (["maps.app.goo.gl", "goo.gl", "g.co"].includes(host)) return { label, short: value, query: label || null };
+      if (["maps.app.goo.gl", "goo.gl", "g.co", "g.page", "share.google"].includes(host)) return { label, short: value, query: label || null };
       return { label, query: (label ? label + " " : "") + host, website: value, domain: host };
     }
     return { label, query: value };
