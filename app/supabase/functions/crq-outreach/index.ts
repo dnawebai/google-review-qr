@@ -174,7 +174,8 @@ function proposalFinding(p: Place, check: Check, now = Date.now()) {
     (peers.length >= 3 && ((median !== null && f.reviews < median * .65) || higher >= Math.ceil(peers.length / 2)));
   return { name: f.title as string, rating: f.rating as number, reviews: f.reviews as number,
     date: new Date(at).toISOString().slice(0,10), more, peerCount: peers.length,
-    plan: reviewGap ? "grow" : "audit" };
+    // Audit is no longer sold on its own (owner decision 2026-12-14): every proposal offers Grow.
+    plan: "grow" as const, reviewGap };
 }
 const TERMS_URL = "https://dnaweb.ai/reviews/qr/terms";
 const REFUNDS_URL = "https://dnaweb.ai/reviews/qr/refunds";
@@ -191,8 +192,8 @@ function compose(p: Place, check: Check, address: string, unsub: string, lang: s
   const v = proposalFinding(p, check, now);
   if (!v || v.more < 3) return null;
   const report = APP + "/?r=" + check.id;
-  const grow = v.plan === "grow";
-  const label = grow ? "Grow" : "Audit";
+  const grow = true;
+  const label = "Grow";
   const price = "US$49";
   // Public evidence cannot establish fraud or a request for monitoring. Protect
   // is not selected by this legacy discovery flow. No automatic send authority.

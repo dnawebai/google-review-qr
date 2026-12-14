@@ -25,10 +25,10 @@ test("growth offer is factual and priced, uses free preview and policy footer",(
  assert.ok(d.text.includes(unsub)&&hasPolicyFooter(d.text));
  assert.doesNotMatch(d.text,/shows them first|Most of your customers are happy|money back|7-day|full check, free|Cipriani/);
 });
-test("modest peer gap recommends Audit; not a subscription",()=>{
+test("modest peer gap recommends Grow (Audit retired); not a subscription",()=>{
  const c=base(); c.data.f.reviews=90; c.data.c=[["A",4.8,100],["B",4.8,110],["C",4.7,115]];
- const d=draft(c);assert.equal(d.finding.plan,"audit");assert.match(d.text,/US\$49 one-time/);
- assert.match(d.text,/implementation is not included/);assert.doesNotMatch(d.text,/Activate Protect/);
+ const d=draft(c);assert.equal(d.finding.plan,"grow");assert.match(d.text,/US\$49 one-time/);
+ assert.match(d.text,/Grow includes the full audit/);assert.doesNotMatch(d.text,/Activate Protect/);
 });
 test("Portuguese preserves one-time billing and consent-neutral footer",()=>{
  const d=draft(base(),"pt");assert.match(d.text,/US\$49, pagamento único/);
