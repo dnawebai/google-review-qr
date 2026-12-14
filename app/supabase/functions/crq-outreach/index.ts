@@ -193,7 +193,7 @@ function compose(p: Place, check: Check, address: string, unsub: string, lang: s
   const report = APP + "/?r=" + check.id;
   const grow = v.plan === "grow";
   const label = grow ? "Grow" : "Audit";
-  const price = grow ? "US$299" : "US$49";
+  const price = "US$49";
   // Public evidence cannot establish fraud or a request for monitoring. Protect
   // is not selected by this legacy discovery flow. No automatic send authority.
   const offer = lang === "pt"

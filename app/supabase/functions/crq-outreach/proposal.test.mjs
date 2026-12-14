@@ -19,7 +19,7 @@ const base=()=>({id,status:"ready",data:{f:{title:"Example Furniture",place_id:p
 const unsub="https://dnaweb.ai/reviews/qr/unsubscribe?u="+"a".repeat(36);
 const draft=(c,lang="en")=>compose(place,c,"123 Example Street",unsub,lang,now);
 test("growth offer is factual and priced, uses free preview and policy footer",()=>{
- const d=draft(base()); assert.equal(d.finding.plan,"grow"); assert.match(d.text,/US\$299 one-time/);
+ const d=draft(base()); assert.equal(d.finding.plan,"grow"); assert.match(d.text,/US\$49 one-time/);
  assert.match(d.text,/3 of 3 comparable listings/); assert.match(d.text,/not a search ranking/);
  assert.match(d.text,/free preview/); assert.match(d.text,/not guaranteed/); assert.match(d.text,/every customer/);
  assert.ok(d.text.includes(unsub)&&hasPolicyFooter(d.text));
@@ -31,7 +31,7 @@ test("modest peer gap recommends Audit; not a subscription",()=>{
  assert.match(d.text,/implementation is not included/);assert.doesNotMatch(d.text,/Activate Protect/);
 });
 test("Portuguese preserves one-time billing and consent-neutral footer",()=>{
- const d=draft(base(),"pt");assert.match(d.text,/US\$299, pagamento único/);
+ const d=draft(base(),"pt");assert.match(d.text,/US\$49, pagamento único/);
  assert.match(d.text,/pré-visualização gratuita/);assert.match(d.text,/não representa a posição/);assert.ok(hasPolicyFooter(d.text));
 });
 for (const [label,mutate] of [
